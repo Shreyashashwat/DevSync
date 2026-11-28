@@ -3,23 +3,23 @@ import React from "react";
 
 const SearchFilter = ({ search, setSearch, status, setStatus }) => {
   return (
-    <div className="flex flex-wrap gap-3 mb-4">
+    <div className="toolbar">
       <input
         type="text"
-        placeholder="Search by title or category..."
+        placeholder="Search by title or category…"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        className="border rounded px-3 py-2 w-64 focus:ring-2 focus:ring-[var(--primary)]"
+        className="input"
       />
 
       <select
         value={status}
         onChange={(e) => setStatus(e.target.value)}
-        className="border rounded px-3 py-2 focus:ring-2 focus:ring-[var(--primary)]"
+        className="select"
       >
-        <option value="">All Status</option>
+        <option value="">All status</option>
         <option value="pending">Pending</option>
-        <option value="in-progress">In Progress</option>
+        <option value="in-progress">In progress</option>
         <option value="resolved">Resolved</option>
       </select>
     </div>

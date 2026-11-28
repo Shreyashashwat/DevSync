@@ -331,7 +331,7 @@ export const submitComplaint = async (req, res) => {
 
     try {
       const aiRes = await axios.post(
-        "http://ai-category:7001/submit",
+        `${process.env.AI_CATEGORY_URL || "http://localhost:7001"}/submit`,
         { title, description },
         { timeout: 10000 }
       );

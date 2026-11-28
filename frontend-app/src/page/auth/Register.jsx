@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import axiosInstance from "../../api/axiosInstance";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+import "./auth.css";
 
 export default function Register() {
   const [formData, setFormData] = useState({
@@ -13,6 +14,7 @@ export default function Register() {
 
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showPw, setShowPw] = useState(false);
 
   const navigate = useNavigate();
 
@@ -25,7 +27,7 @@ export default function Register() {
     setError("");
 
     if (formData.password.length < 6) {
-      setError("⚠️ Password must be at least 6 characters long.");
+      setError("Password must be at least 6 characters long.");
       return;
     }
 
@@ -48,103 +50,101 @@ export default function Register() {
   };
 
   return (
-    <div className="grid-bg min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
+    <div className="auth-wrap ds-container">
+      <div className="auth-card auth-card--wide panel u-rise">
+        <div className="auth-head">
+          <p className="eyebrow">Get started</p>
+          <h1 className="auth-title">Create your account</h1>
+          <p className="muted auth-subtitle">
+            Join Resolver to raise and track complaints for your organization.
+          </p>
+        </div>
 
-      {/* AMBIENT ORBS */}
-      <div className="absolute w-[500px] h-[500px] bg-blue-600/20 blur-[130px] top-[-100px] left-[-150px] pointer-events-none mix-blend-screen animate-pulse"></div>
-      <div className="absolute w-[600px] h-[600px] bg-cyan-400/10 blur-[130px] bottom-[-100px] right-[-150px] pointer-events-none mix-blend-screen animate-pulse"></div>
-
-      <div className="w-full max-w-md animate-fade-in-up relative z-10">
-
-        <div className="glass-panel p-10 animate-float border border-cyan-500/30">
-
-          <h2 className="neon-text text-2xl font-bold text-center mb-8 tracking-wider leading-relaxed">
-            Admin Onboarding
-          </h2>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-
-            <div className="group">
-              <label className="block mb-1 text-cyan-50 font-bold font-orbitron text-xs tracking-widest uppercase shadow-black drop-shadow-md">
-                Username
-              </label>
+        <form onSubmit={handleSubmit} className="auth-form">
+          <div className="auth-grid">
+            <div className="field">
+              <label className="label" htmlFor="username">Username</label>
               <input
+                id="username"
                 type="text"
                 name="username"
-                placeholder="Enter username"
+                className="input"
+                placeholder="janedoe"
                 onChange={handleChange}
                 required
-                className="neon-input w-full p-3 rounded-lg bg-black/40 text-white font-semibold placeholder-cyan-200/60 focus:bg-cyan-900/20 border-cyan-500/50"
+                autoComplete="username"
               />
             </div>
 
-            <div className="group">
-              <label className="block mb-1 text-cyan-50 font-bold font-orbitron text-xs tracking-widest uppercase shadow-black drop-shadow-md">
-                Email
-              </label>
+            <div className="field">
+              <label className="label" htmlFor="tenantCode">Tenant code</label>
               <input
-                type="email"
-                name="email"
-                placeholder="Enter email"
-                onChange={handleChange}
-                required
-                className="neon-input w-full p-3 rounded-lg bg-black/40 text-white font-semibold placeholder-cyan-200/60 focus:bg-cyan-900/20 border-cyan-500/50"
-              />
-            </div>
-
-            <div className="group">
-              <label className="block mb-1 text-cyan-50 font-bold font-orbitron text-xs tracking-widest uppercase shadow-black drop-shadow-md">
-                Password
-              </label>
-              <input
-                type="password"
-                name="password"
-                placeholder="Enter password"
-                onChange={handleChange}
-                required
-                minLength={6}
-                className="neon-input w-full p-3 rounded-lg bg-black/40 text-white font-semibold placeholder-cyan-200/60 focus:bg-cyan-900/20 border-cyan-500/50"
-              />
-            </div>
-
-            <div className="group">
-              <label className="block mb-1 text-cyan-50 font-bold font-orbitron text-xs tracking-widest uppercase shadow-black drop-shadow-md">
-                Tenant Code
-              </label>
-              <input
+                id="tenantCode"
                 type="text"
                 name="tenantCode"
+                className="input"
+                style={{ textTransform: "uppercase" }}
                 placeholder="e.g. CHN, DEL, BLR"
                 onChange={handleChange}
                 required
-                className="neon-input w-full p-3 rounded-lg bg-black/40 text-white font-semibold placeholder-cyan-200/60 focus:bg-cyan-900/20 border-cyan-500/50 uppercase"
               />
             </div>
 
-            {error && (
-              <div className="p-3 rounded border border-red-500/30 bg-red-500/10 text-red-200 text-sm text-center font-bold tracking-wide shadow-[0_0_15px_rgba(239,68,68,0.2)]">
-                ⚠ {error}
+            <div className="field col-span">
+              <label className="label" htmlFor="email">Email</label>
+              <input
+                id="email"
+                type="email"
+                name="email"
+                className="input"
+                placeholder="you@example.com"
+                onChange={handleChange}
+                required
+                autoComplete="email"
+              />
+            </div>
+
+            <div className="field col-span">
+              <label className="label" htmlFor="password">Password</label>
+              <div className="input-affix">
+                <input
+                  id="password"
+                  type={showPw ? "text" : "password"}
+                  name="password"
+                  className="input"
+                  placeholder="At least 6 characters"
+                  onChange={handleChange}
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                />
+                <button
+                  type="button"
+                  className="affix-btn"
+                  onClick={() => setShowPw((s) => !s)}
+                  aria-label={showPw ? "Hide password" : "Show password"}
+                >
+                  {showPw ? "Hide" : "Show"}
+                </button>
               </div>
-            )}
-
-            <button
-              className="neon-btn w-full py-4 rounded-lg font-bold text-lg mt-4 bg-gradient-to-r from-blue-600/20 to-cyan-400/20 hover:from-blue-600/40 hover:to-cyan-400/40 border border-cyan-400/50"
-              disabled={isLoading}
-            >
-              {isLoading ? "Registering..." : "Register"}
-            </button>
-          </form>
-
-          <div className="mt-8 text-center">
-            <p className="text-cyan-200/50 text-xs tracking-widest uppercase mb-2">Already have an account?</p>
-            <span
-              className="link-cyan cursor-pointer font-bold text-sm tracking-widest uppercase pb-1 border-b border-transparent hover:border-cyan-400"
-              onClick={() => navigate("/login")}
-            >
-              Login
-            </span>
+            </div>
           </div>
-        </div>
+
+          {error && (
+            <div className="auth-error u-fade" role="alert">
+              <span aria-hidden="true">⚠</span> {error}
+            </div>
+          )}
+
+          <button className="btn btn-primary btn-block btn-lg" disabled={isLoading}>
+            {isLoading ? "Creating account…" : "Create account"}
+          </button>
+        </form>
+
+        <p className="auth-foot muted">
+          Already have an account?{" "}
+          <Link to="/login" className="auth-link">Sign in</Link>
+        </p>
       </div>
     </div>
   );

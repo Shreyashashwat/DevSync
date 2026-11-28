@@ -1,7 +1,6 @@
 import "@smastrom/react-rating/style.css";
 
 import React, { useEffect, useContext } from "react";
-import logo from "./assets/logo.png";
 import {
   BrowserRouter as Router,
   Routes,
@@ -20,15 +19,14 @@ import CitizenDashboard from "./page/Citizen/CitizenDashboard.jsx";
 // import StaffPerformance from "./page/Admin/StaffPerformance.jsx";
 import ProtectedRoute from "./routes/protectedRoute.jsx";
 
-
 //Notification
 // import Messaging from "./Firebase/Messaging.jsx";
 import { onMessage } from "firebase/messaging";
 import { messaging } from "./Firebase/firebase";
 
-
 // Auth context
 import AuthProvider, { UserContext } from "./context/AuthContext.jsx";
+import { ThemeToggle } from "./context/ThemeContext.jsx";
 
 /* ===============================
    🔔 Notification Handler
@@ -40,9 +38,6 @@ function NotificationHandler() {
     if (!user?.id) return;
 
     console.log("✅ NotificationHandler ACTIVE");
-
-    // ask permission + save token
-
 
     // foreground messages
     const unsubscribe = onMessage(messaging, (payload) => {
@@ -60,17 +55,6 @@ function NotificationHandler() {
   return null;
 }
 
-/* ===============================
-   🎨 UI Constants (Updated for Sci-Fi Theme)
-================================ */
-const THEME = {
-  cyan: "#00f3ff",
-  blue: "#0066ff",
-  red: "#D4181F",
-  white: "#FFFFFF",
-  glassBorder: "rgba(0, 243, 255, 0.3)",
-};
-
 export function AuthButtons() {
   const navigate = useNavigate();
   const token = localStorage.getItem("token");
@@ -80,62 +64,52 @@ export function AuthButtons() {
     navigate("/login");
   };
 
-  const btnBase = "px-4 py-2 rounded font-orbitron font-semibold text-xs md:text-sm uppercase tracking-wider transition-all duration-300 backdrop-blur-sm";
-
   return (
-    <div className="flex gap-3 md:gap-4 items-center z-50">
+    <div className="flex gap-2 sm:gap-3 items-center">
       {!token ? (
         <>
-          {/* Register - Cyan Theme */}
-          <Link
-            to="/register"
-            className={`${btnBase} bg-cyan-400/10 border border-cyan-400 text-cyan-400 hover:bg-cyan-400/20 hover:text-white hover:shadow-[0_0_20px_rgba(0,243,255,0.4)] hover:-translate-y-0.5`}
-          >
+          <Link to="/register" className="btn btn-ghost btn-sm">
             Register
           </Link>
-
-          {/* Login - Blue Theme */}
-          <Link
-            to="/login"
-            className={`${btnBase} bg-blue-600/10 border border-blue-600 text-[#4db8ff] hover:bg-blue-600/20 hover:text-white hover:shadow-[0_0_20px_rgba(0,102,255,0.4)] hover:-translate-y-0.5`}
-          >
+          <Link to="/login" className="btn btn-primary btn-sm">
             Login
           </Link>
         </>
       ) : (
-        /* Logout */
-        <button
-          onClick={handleLogout}
-          className={`${btnBase} bg-red-500/10 border border-red-500 text-red-400 hover:bg-red-500/20 hover:text-white hover:shadow-[0_0_15px_rgba(239,68,68,0.6)]`}
-        >
+        <button onClick={handleLogout} className="btn btn-ghost btn-sm">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+            strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" />
+          </svg>
           Logout
         </button>
       )}
+      <ThemeToggle />
     </div>
   );
 }
 
-
 function Navbar() {
   return (
-    <nav className="fixed top-0 w-full h-20 flex justify-end items-center px-4 md:px-10 bg-[#020b1c]/80 backdrop-blur-xl border-b border-cyan-500/30 shadow-[0_4px_30px_rgba(0,0,0,0.3)] z-[999]">
+    <nav className="glass-nav fixed top-0 inset-x-0 h-16 md:h-18 z-[999]">
+      <div className="ds-container h-full flex items-center justify-between">
+        {/* Brand */}
+        <Link to="/" className="brand" aria-label="Resolver home">
+          <span className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20 6 9 17l-5-5" />
+            </svg>
+          </span>
+          <span className="brand-word">Resolve<b>r</b></span>
+        </Link>
 
-      {/* CENTER LOGO */}
-      <div className="absolute left-1/2 transform -translate-x-1/2 flex justify-center items-center pointer-events-none">
-        <img
-          src={logo}
-          alt="Logo"
-          className="h-12 md:h-16 lg:h-20 w-auto object-contain drop-shadow-[0_0_8px_rgba(0,243,255,0.3)]"
-        />
+        <AuthButtons />
       </div>
-
-      <AuthButtons />
     </nav>
   );
 }
 
 export default function App() {
-
   // ✅ SERVICE WORKER REGISTRATION (ONCE)
   useEffect(() => {
     if ("serviceWorker" in navigator) {
@@ -156,57 +130,70 @@ export default function App() {
         <Navbar />
         <NotificationHandler />
 
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/login" element={<Login />} />
+        <div className="pt-16 md:pt-18">
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/login" element={<Login />} />
 
-          <Route
-            path="/dashboard/citizen"
-            element={
-              <ProtectedRoute allowedRoles={["citizen"]}>
-                <CitizenDashboard />
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/dashboard/citizen"
+              element={
+                <ProtectedRoute allowedRoles={["citizen"]}>
+                  <CitizenDashboard />
+                </ProtectedRoute>
+              }
+            />
 
-          <Route
-            path="/dashboard/admin"
-            element={
-              <ProtectedRoute allowedRoles={["admin"]}>
-                <AdminDashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/dashboard/staff"
-            element={
-              <ProtectedRoute allowedRoles={["staff", "officer"]}>
-                <StaffDashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/dashboard/admin/staff-performance"
-            element={
-              <ProtectedRoute allowedRoles={["admin"]}>
-              </ProtectedRoute>
-            }
-          />
+            <Route
+              path="/dashboard/admin"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/staff"
+              element={
+                <ProtectedRoute allowedRoles={["staff", "officer"]}>
+                  <StaffDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard/admin/staff-performance"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}></ProtectedRoute>
+              }
+            />
 
+            <Route
+              path="/complaint/new"
+              element={
+                <ProtectedRoute allowedRoles={["citizen"]}>
+                  <ComplaintForm />
+                </ProtectedRoute>
+              }
+            />
 
-
-          <Route
-            path="/complaint/new"
-            element={
-              <ProtectedRoute allowedRoles={["citizen"]}>
-                <ComplaintForm />
-              </ProtectedRoute>
-            }
-          />
-
-          <Route path="*" element={<h1>404 Page Not Found</h1>} />
-        </Routes>
+            <Route
+              path="*"
+              element={
+                <div className="ds-container" style={{ padding: "6rem 0", textAlign: "center" }}>
+                  <p className="eyebrow">Error 404</p>
+                  <h1 style={{ fontSize: "var(--fs-3xl)", marginTop: ".5rem" }}>Page not found</h1>
+                  <p className="muted" style={{ marginTop: ".5rem" }}>
+                    The page you’re looking for doesn’t exist.
+                  </p>
+                  <Link to="/" className="btn btn-primary" style={{ marginTop: "1.5rem" }}>
+                    Back to home
+                  </Link>
+                </div>
+              }
+            />
+          </Routes>
+        </div>
       </AuthProvider>
     </Router>
   );

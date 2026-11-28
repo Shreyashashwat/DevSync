@@ -1,28 +1,15 @@
-// const StatCard = ({ label, value, color }) => (
-//   <div className="p-6 rounded-xl border border-white/20 bg-white/10 backdrop-blur-lg shadow-md">
-//     <p className="text-sm opacity-70">{label}</p>
-//     <h3 style={{ color }} className="text-2xl font-bold mt-1">
-//       {value}
-//     </h3>
-//   </div>
-// );
-// export default StatCard
-import React from 'react';
+import React from "react";
 
+/**
+ * Compact KPI tile. `color` tints the left accent + value for quick scanning,
+ * falling back to the brand token so it stays cohesive in light & dark.
+ */
 const StatCard = ({ label, value, color }) => {
   return (
-    <div
-      className="glass-panel p-6 shadow-lg hover:shadow-[0_0_20px_rgba(0,243,255,0.3)] transition-all duration-300 hover:scale-105 w-full flex flex-col items-center justify-center text-center"
-      style={{ borderColor: color ? `${color}40` : undefined }} // Optional: tint border with prop color
-    >
-      <div
-        className="text-3xl font-orbitron font-bold drop-shadow-md mb-2"
-        style={{ color: color || '#00f3ff' }}
-      >
-        {value || 0}
-      </div>
-      <div className="text-cyan-100/70 text-sm font-medium tracking-wide">
-        {label}
+    <div className="stat" style={color ? { "--stat-accent": color } : undefined}>
+      <div className="stat-label">{label}</div>
+      <div className="stat-value" style={color ? { color } : undefined}>
+        {value ?? 0}
       </div>
     </div>
   );

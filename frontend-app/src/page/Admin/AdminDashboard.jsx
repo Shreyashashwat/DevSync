@@ -7,6 +7,23 @@ import BulkUserUpload from "../../components/BulkUserUpload";
 import AdminChatbotWidget from "../../components/AdminChatbotWidget";
 import ComplaintsChart from "../../components/ComplaintChart";
 import CommentSection from "../Citizen/CommentSection";
+import "../../styles/dashboard.css";
+
+function statusBadge(status) {
+  const s = (status || "").toUpperCase();
+  if (s === "RESOLVED") return "badge badge-ok";
+  if (s === "CLOSED") return "badge badge-muted";
+  if (s === "OPEN") return "badge badge-warn";
+  return "badge badge-info";
+}
+
+const NAV = [
+  { key: "dashboard", label: "Overview" },
+  { key: "complaints", label: "Complaints" },
+  { key: "users", label: "Create user" },
+  { key: "staff-performance", label: "Staff" },
+  { key: "bulk", label: "Bulk upload" },
+];
 
 const AdminDashboard = () => {
   const [loading, setLoading] = useState(true);
@@ -17,31 +34,24 @@ const AdminDashboard = () => {
   const [timeLefts, setTimeLefts] = useState({});
   const [stats, setStats] = useState(null);
   const [activeView, setActiveView] = useState("dashboard");
-  const [selectedComplaints, setSelectedComplaints] = useState([])
+  const [selectedComplaints, setSelectedComplaints] = useState([]);
   const navigate = useNavigate();
   const [openComments, setOpenComments] = useState({});
 
-
-
-  //******************* */
   const [sortBy, setSortBy] = useState("name");
   const [searchTerm, setSearchTerm] = useState("");
   const [staffList2, setStaffList2] = useState([]);
-  //******************* */
+
   const toggleComments = (id) => {
-    setOpenComments((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
+    setOpenComments((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   const toggleComplaint = (id) => {
     setSelectedComplaints((prev) =>
-      prev.includes(id)
-        ? prev.filter((x) => x !== id)
-        : [...prev, id]
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   };
+
   useEffect(() => {
     const fetchData = async () => {
       const token = localStorage.getItem("token");
@@ -59,7 +69,6 @@ const AdminDashboard = () => {
         const fetchedComplaints = Array.isArray(complaintRes.data) ? complaintRes.data : [];
         setComplaints(fetchedComplaints);
 
-        // Initialize SLA timers
         const initialTimes = {};
         fetchedComplaints.forEach((c) => {
           initialTimes[c._id] = calculateTimeLeft(c.deadline);
@@ -68,30 +77,23 @@ const AdminDashboard = () => {
 
         const staffRes = await axiosInstance.get("/api/users/staff");
         setStaffList(staffRes.data || []);
-        console.log("reached")
-        const processed = staffRes.data.map((staff) => {
+        const processed = (staffRes.data || []).map((staff) => {
           const ratings = staff.ratings || [];
-
           const averageRating =
             ratings.length > 0
               ? ratings.reduce((sum, r) => sum + r.rating, 0) / ratings.length
               : 0;
-
           const totalRatings = ratings.length;
-
           const distribution = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
           ratings.forEach((r) => {
             distribution[r.rating] = (distribution[r.rating] || 0) + 1;
           });
-
           return { ...staff, averageRating, totalRatings, distribution };
         });
-
         setStaffList2(processed);
 
         const adminStats = await axiosInstance.get("/api/users/admin/stats");
         setStats(adminStats.data || []);
-        console.log('yes')
         setLoading(false);
       } catch (err) {
         alert("Authorization failed");
@@ -103,13 +105,10 @@ const AdminDashboard = () => {
   }, [navigate]);
 
   const filteredAndSortedStaff = staffList2
-    .filter((staff) =>
-      (staff.username || "")
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase()) ||
-      (staff.email || "")
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase())
+    .filter(
+      (staff) =>
+        (staff.username || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (staff.email || "").toLowerCase().includes(searchTerm.toLowerCase())
     )
     .sort((a, b) => {
       switch (sortBy) {
@@ -126,22 +125,16 @@ const AdminDashboard = () => {
       }
     });
 
-  const renderStars = (rating) => {
-    return [1, 2, 3, 4, 5].map((i) => (
-      <span
-        key={i}
-        className={`text-xl ${i <= Math.round(rating) ? "text-yellow-400" : "text-gray-600"
-          }`}
-      >
-        ★
-      </span>
-    ));
-  };
+  const renderStars = (rating) => (
+    <span className="stars" aria-hidden="true">
+      {[1, 2, 3, 4, 5].map((i) => (i <= Math.round(rating) ? "★" : "☆")).join("")}
+    </span>
+  );
 
   const generateReport = () => {
     const reportData = staffList2.map((staff) => ({
-      "Name": staff.username,
-      "Email": staff.email,
+      Name: staff.username,
+      Email: staff.email,
       "Avg Rating": staff.averageRating.toFixed(1),
       "Total Ratings": staff.totalRatings,
       "5★": staff.distribution[5],
@@ -153,9 +146,7 @@ const AdminDashboard = () => {
     const headers = Object.keys(reportData[0] || {});
     const csv = [
       headers.join(","),
-      ...reportData.map((row) =>
-        headers.map((h) => JSON.stringify(row[h])).join(",")
-      )
+      ...reportData.map((row) => headers.map((h) => JSON.stringify(row[h])).join(",")),
     ].join("\n");
 
     const blob = new Blob([csv], { type: "text/csv" });
@@ -166,7 +157,6 @@ const AdminDashboard = () => {
     a.click();
   };
 
-  // Update SLA timers every second
   useEffect(() => {
     const intervalId = setInterval(() => {
       const newTimes = {};
@@ -180,42 +170,31 @@ const AdminDashboard = () => {
   }, [complaints]);
 
   const handleAssign = async () => {
-    if (!assignData.complaintId || !assignData.staffId)
-      return alert("Select complaint & staff");
+    if (!assignData.complaintId || !assignData.staffId) return alert("Select complaint & staff");
 
     try {
-
       const res = await axiosInstance.patch("/api/complaints/assign", assignData);
-      console.log("in handle assign function");
-
       alert(res.data.message);
-
       setComplaints((prev) =>
         prev.map((c) => (c._id === res.data.complaint._id ? res.data.complaint : c))
       );
-
       setAssignData({ complaintId: "", staffId: "" });
     } catch {
       alert("Assign failed");
     }
   };
+
   const handleBulkAssign = async () => {
     if (!assignData.staffId || selectedComplaints.length === 0) {
       return alert("Select staff and complaints");
     }
 
     try {
-      const res = await axiosInstance.patch(
-        "/api/complaints/assign-bulk",
-        {
-          staffId: assignData.staffId,
-          complaintIds: selectedComplaints,
-        }
-      );
-
+      const res = await axiosInstance.patch("/api/complaints/assign-bulk", {
+        staffId: assignData.staffId,
+        complaintIds: selectedComplaints,
+      });
       alert(`✅ Assigned ${res.data.updated} complaints`);
-
-
       setSelectedComplaints([]);
       setActiveView("dashboard");
     } catch (err) {
@@ -223,407 +202,271 @@ const AdminDashboard = () => {
     }
   };
 
-  if (loading)
-    return (
-      <div className="text-yellow-400 text-center mt-20 text-xl font-semibold">
-        Loading Admin Dashboard...
-      </div>
-    );
+  if (loading) return <p className="state-center">Loading admin dashboard…</p>;
 
   return (
-    <div className="flex flex-col lg:flex-row min-h-screen bg-[#020b1c] text-white relative font-inter overflow-hidden pt-20">
-
-
-      <div className="absolute inset-0 opacity-[0.4] pointer-events-none bg-[url('./assets/download.jpg')] bg-top blur-sm mix-blend-overlay"></div>
-
-      {/* NEON GLOWS */}
-      <div className="absolute w-[500px] h-[500px] bg-blue-600 blur-[150px] opacity-20 top-[-100px] left-[-100px]"></div>
-      <div className="absolute w-[500px] h-[500px] bg-cyan-400 blur-[150px] opacity-20 bottom-[-120px] right-[-150px]"></div>
-
+    <div className="dash">
       {/* SIDEBAR */}
-      <aside className="w-full lg:w-64 bg-[#020b1c]/80 backdrop-blur-xl border-b lg:border-b-0 lg:border-r border-cyan-500/30 p-6 z-20 shadow-[0_5px_30px_rgba(0,243,255,0.1)] lg:shadow-[5px_0_30px_rgba(0,243,255,0.1)]">
-        <h1 className="font-orbitron text-2xl text-cyan-400 text-center tracking-wider mt-4 lg:mt-20 drop-shadow-[0_0_10px_rgba(0,243,255,0.5)]">
-          Admin Panel
-        </h1>
-
-        <p className="mt-3 text-center text-white/80 mb-6 lg:mb-0">👑 {username}</p>
-
-        <div className="mt-6 flex lg:block overflow-x-auto space-x-4 lg:space-x-0 lg:space-y-3 pb-2 lg:pb-0">
-          <button
-            onClick={() => setActiveView("dashboard")}
-            className={`w-auto lg:w-full whitespace-nowrap rounded-lg px-4 py-2 text-left transition font-semibold tracking-wide
-      ${activeView === "dashboard"
-                ? "bg-cyan-500/20 border border-cyan-400 text-cyan-300 shadow-[0_0_15px_rgba(0,243,255,0.2)]"
-                : "bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white"}`}
-          >
-            Dashboard
-          </button>
-
-          <button
-            onClick={() => setActiveView("complaints")}
-            className={`w-auto lg:w-full whitespace-nowrap rounded-lg px-4 py-2 text-left transition font-semibold tracking-wide
-      ${activeView === "complaints"
-                ? "bg-cyan-500/20 border border-cyan-400 text-cyan-300 shadow-[0_0_15px_rgba(0,243,255,0.2)]"
-                : "bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white"}`}
-          >
-            Complaints
-          </button>
-
-          <button
-            onClick={() => setActiveView("users")}
-            className={`w-auto lg:w-full whitespace-nowrap rounded-lg px-4 py-2 text-left transition font-semibold tracking-wide
-      ${activeView === "users"
-                ? "bg-cyan-500/20 border border-cyan-400 text-cyan-300 shadow-[0_0_15px_rgba(0,243,255,0.2)]"
-                : "bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white"}`}
-          >
-            Create User
-          </button>
-          <button
-            onClick={() => setActiveView("staff-performance")}
-            className={`w-auto lg:w-full whitespace-nowrap rounded-lg px-4 py-2 text-left transition font-semibold tracking-wide
-      ${activeView === "staff-performance"
-                ? "bg-cyan-500/20 border border-cyan-400 text-cyan-300 shadow-[0_0_15px_rgba(0,243,255,0.2)]"
-                : "bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white"} lg:mb-4`}
-          >
-            Staff
-          </button>
-
-          <button onClick={() => setActiveView("bulk")} className={`w-auto lg:w-full whitespace-nowrap rounded-lg px-4 py-2 text-left transition font-semibold tracking-wide
-        ${activeView === "bulk"
-              ? "bg-cyan-500/20 border border-cyan-400 text-cyan-300 shadow-[0_0_15px_rgba(0,243,255,0.2)]"
-              : "bg-white/5 hover:bg-white/10 text-gray-300 hover:text-white"}`}>Bulk Upload</button>
-
-          {/* <button
-            onClick={() => navigate("/dashboard/admin/staff-performance")}
-            className="w-full bg-white/10 hover:bg-white/20 transition rounded-lg px-4 py-2 text-left"
-          >
-            Staff
-          </button> */}
-
-
+      <aside className="dash-side">
+        <p className="dash-side__brand">Admin panel</p>
+        <div className="info-pill" style={{ margin: "0 0.25rem 1rem", width: "fit-content" }}>
+          👑 <strong style={{ color: "var(--text)" }}>{username}</strong>
         </div>
-
-
+        <nav className="dash-nav">
+          {NAV.map((n) => (
+            <button
+              key={n.key}
+              onClick={() => setActiveView(n.key)}
+              className={`nav-item ${activeView === n.key ? "is-active" : ""}`}
+            >
+              {n.label}
+            </button>
+          ))}
+        </nav>
       </aside>
 
-      {/* MAIN CONTENT */}
-      <main className="flex-1 p-4 lg:p-10 z-10 mt-6 lg:mt-12 justify-center ">
-        {activeView === "bulk" && <BulkUserUpload />}
+      {/* MAIN */}
+      <main className="dash-main">
+        {activeView === "bulk" && (
+          <div className="u-rise" style={{ maxWidth: "32rem" }}>
+            <div className="dash-header">
+              <h1 className="dash-title">Bulk upload</h1>
+            </div>
+            <div className="card card-pad">
+              <BulkUserUpload />
+            </div>
+          </div>
+        )}
 
         {activeView === "dashboard" && (
-          <>
+          <div className="u-rise">
+            <div className="dash-header">
+              <p className="eyebrow">Overview</p>
+              <h1 className="dash-title">Operations at a glance</h1>
+            </div>
+
             {stats && (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mb-10 max-w-5xl justify-center">
-                <StatCard label="Total Complaints" value={stats.total} color="#FFD93C" />
-                <StatCard label="Open" value={stats.open} color="#FF4444" />
-                <StatCard label="In Progress" value={stats.inProgress} color="#00CFFF" />
-                <StatCard label="Resolved" value={stats.resolved} color="#4CAF50" />
-                <StatCard label="Closed" value={stats.closed} color="#9CA3AF" />
-                <StatCard label="SLA Violations" value={stats.slaViolations} color="#FF0000" />
+              <div className="stat-grid" style={{ marginBottom: "1.75rem" }}>
+                <StatCard label="Total complaints" value={stats.total} color="var(--brand)" />
+                <StatCard label="Open" value={stats.open} color="var(--warn)" />
+                <StatCard label="In progress" value={stats.inProgress} color="var(--info)" />
+                <StatCard label="Resolved" value={stats.resolved} color="var(--ok)" />
+                <StatCard label="Closed" value={stats.closed} color="var(--text-muted)" />
+                <StatCard label="SLA violations" value={stats.slaViolations} color="var(--danger)" />
               </div>
             )}
 
-            {/* ASSIGN COMPLAINT CARD */}
-            <div className="glass-panel p-6 mb-10 border border-cyan-500/30 shadow-[0_0_20px_rgba(0,243,255,0.1)] rounded-2xl">
-              <h2 className="font-orbitron text-xl mb-4 text-cyan-400 drop-shadow-md">Assign Complaints</h2>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* <select
-                  value={assignData.complaintId}
-                  onChange={(e) =>
-                    setAssignData({ ...assignData, complaintId: e.target.value })
-                  }
-                  className="p-3 rounded-lg bg-white/20 border border-white/30 text-white focus:ring-2 focus:ring-blue-400"
-                >
-                  <option value="">Select Complaint</option>
-                  {complaints.map((c) => (
-                    <option key={c._id} value={c._id} className="text-black">
-                      {c.title} — ({c.status})
-                    </option>
-                  ))}
-                </select> */}
-                <select
-                  value={assignData.complaintId}
-                  onChange={(e) =>
-                    setAssignData({ ...assignData, complaintId: e.target.value })
-                  }
-                  className="p-3 rounded-lg bg-white/20 border border-white/30 text-white focus:ring-2 focus:ring-blue-400"
-                >
-                  <option value="">Select Complaint</option>
-                  {complaints
-                    // filter only unassigned complaints
-                    .filter(c => !c.assigned_to)
-                    .map((c) => (
-                      <option key={c._id} value={c._id} className="text-black">
+            {/* ASSIGN */}
+            <div className="card card-pad" style={{ marginBottom: "1.75rem" }}>
+              <h2 className="section-title" style={{ marginBottom: "1rem" }}>Assign a complaint</h2>
+              <div className="assign-grid">
+                <div className="field">
+                  <label className="label">Complaint</label>
+                  <select
+                    value={assignData.complaintId}
+                    onChange={(e) => setAssignData({ ...assignData, complaintId: e.target.value })}
+                    className="select"
+                  >
+                    <option value="">Select complaint</option>
+                    {complaints.filter((c) => !c.assigned_to).map((c) => (
+                      <option key={c._id} value={c._id}>
                         {c.title} — ({c.status})
                       </option>
                     ))}
-                </select>
+                  </select>
+                </div>
+                <div className="field">
+                  <label className="label">Staff</label>
+                  <select
+                    value={assignData.staffId}
+                    onChange={(e) => setAssignData({ ...assignData, staffId: e.target.value })}
+                    className="select"
+                  >
+                    <option value="">Select staff</option>
+                    {staffList.map((s) => (
+                      <option key={s._id} value={s._id}>{s.username}</option>
+                    ))}
+                  </select>
+                </div>
+                <button onClick={handleAssign} className="btn btn-primary">Assign</button>
+              </div>
+            </div>
 
+            {/* Chart */}
+            <ComplaintsChart complaints={complaints} />
+          </div>
+        )}
 
-                <select
-                  value={assignData.staffId}
-                  onChange={(e) =>
-                    setAssignData({ ...assignData, staffId: e.target.value })
-                  }
-                  className="p-3 rounded-lg bg-white/20 border border-white/30 text-white focus:ring-2 focus:ring-blue-400"
-                >
-                  <option value="">Select Staff</option>
-                  {staffList.map((s) => (
-                    <option key={s._id} value={s._id} className="text-black">
-                      {s.username}
-                    </option>
-                  ))}
-                </select>
-
-                <button
-                  onClick={handleAssign}
-                  className="bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-500 hover:to-cyan-400 text-white font-bold rounded-lg px-6 py-3 shadow-[0_0_15px_rgba(0,243,255,0.4)] transition transform hover:scale-105"
-                >
-                  Assign
+        {activeView === "complaints" && (
+          <div className="u-rise">
+            <div className="dash-header" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem" }}>
+              <div>
+                <p className="eyebrow">Queue</p>
+                <h1 className="dash-title">All complaints</h1>
+              </div>
+              <div style={{ display: "flex", gap: "0.6rem", alignItems: "flex-end", flexWrap: "wrap" }}>
+                <div className="field">
+                  <label className="label">Assign selected to</label>
+                  <select
+                    className="select"
+                    value={assignData.staffId}
+                    onChange={(e) => setAssignData({ ...assignData, staffId: e.target.value })}
+                  >
+                    <option value="">Select staff</option>
+                    {staffList.map((s) => (
+                      <option key={s._id} value={s._id}>{s.username}</option>
+                    ))}
+                  </select>
+                </div>
+                <button onClick={handleBulkAssign} className="btn btn-primary">
+                  Assign selected ({selectedComplaints.length})
                 </button>
               </div>
             </div>
 
-            {/* Complaints Chart */}
-            <div className="mb-10">
-              <ComplaintsChart complaints={complaints} />
-            </div>
-          </>
-        )}
-        {activeView === "complaints" && (
-
-          <>
-            {/* complaint table */}
-            <div className="mt-6 bg-white/10 p-4 rounded-xl flex gap-4 items-center">
-              <select
-                className="p-3 rounded-lg bg-white/20 border border-white/30 text-white"
-                value={assignData.staffId}
-                onChange={(e) =>
-                  setAssignData({ ...assignData, staffId: e.target.value })
-                }
-              >
-                <option value="">Select Staff</option>
-                {staffList.map((s) => (
-                  <option key={s._id} value={s._id} className="text-black">
-                    {s.username}
-                  </option>
-                ))}
-              </select>
-
-              <button
-                onClick={handleBulkAssign}
-                className="bg-gradient-to-r from-blue-600 to-cyan-500 text-white px-6 py-3 rounded-lg font-bold hover:shadow-[0_0_15px_rgba(0,243,255,0.4)] transition"
-              >
-                Assign Selected ({selectedComplaints.length})
-              </button>
-            </div>
-            <div className="glass-panel border border-cyan-500/30 shadow-2xl rounded-2xl p-6">
-              <h2 className="font-orbitron text-xl mb-4 text-cyan-400 drop-shadow-md">
-                All Complaints
-              </h2>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-center border-collapse">
-                  <thead className="bg-blue-500 text-white">
+            <div className="card">
+              <div className="table-wrap">
+                <table className="dtable">
+                  <thead>
                     <tr>
-                      <th className="p-3">
+                      <th style={{ width: "2.5rem" }}>
                         <input
                           type="checkbox"
                           onChange={(e) =>
-                            setSelectedComplaints(
-                              e.target.checked ? complaints.map(c => c._id) : []
-                            )
+                            setSelectedComplaints(e.target.checked ? complaints.map((c) => c._id) : [])
                           }
                         />
                       </th>
-                      <th className="p-3 font-semibold">Title</th>
-
-                      <th className="p-3 font-semibold">Status</th>
-                      <th className="p-3 font-semibold">Assigned To</th>
-                      <th className="p-3 font-semibold">Category</th>
-                      <th className="p-3 font-semibold">Deadline</th>
-                      <th className="p-3 font-semibold">Comments</th>
-
+                      <th>Title</th>
+                      <th>Status</th>
+                      <th>Assigned to</th>
+                      <th>Category</th>
+                      <th>Deadline</th>
+                      <th>Comments</th>
                     </tr>
                   </thead>
-
                   <tbody>
-                    {complaints.map((c) => (
-                      <React.Fragment key={c._id}>
-                        {/* MAIN COMPLAINT ROW */}
-                        <tr className="bg-white/10 border-b border-white/20 hover:bg-white/20 transition">
-                          <td className="p-3">
-                            <input
-                              type="checkbox"
-                              checked={selectedComplaints.includes(c._id)}
-                              onChange={() => toggleComplaint(c._id)}
-                            />
-                          </td>
-
-                          <td className="p-3">{c.title}</td>
-                          <td className="p-3">{c.status}</td>
-                          <td className="p-3">
-                            {c.assigned_to?.username || "Unassigned"}
-                          </td>
-                          <td className="p-3">{c.category}</td>
-
-                          <td
-                            className="p-3 font-semibold"
-                            style={{
-                              color: timeLefts[c._id]?.total > 0 ? "#FFD700" : "#FF4C4C",
-                            }}
-                          >
-                            {timeLefts[c._id]?.total > 0
-                              ? `${timeLefts[c._id].days}d ${timeLefts[c._id].hours}h ${timeLefts[c._id].minutes}m ${timeLefts[c._id].seconds}s`
-                              : "Deadline passed"}
-                          </td>
-
-                          {/* COMMENT BUTTON */}
-                          <td className="p-3">
-                            <button
-                              onClick={() => toggleComments(c._id)}
-                              className="px-3 py-1 text-sm rounded-lg border border-blue-400/50 text-blue-300 hover:bg-blue-500/20 transition"
-                            >
-                              💬
-                            </button>
-                          </td>
-                        </tr>
-
-                        {/* COMMENT SECTION ROW */}
-                        {openComments[c._id] && (
-                          <tr className="bg-black/40">
-                            <td colSpan={7} className="p-4">
-                              <div className="border-t border-blue-500/30 pt-3">
-                                <CommentSection complaintId={c._id} />
-                              </div>
+                    {complaints.map((c) => {
+                      const tl = timeLefts[c._id];
+                      const overdue = !(tl?.total > 0);
+                      return (
+                        <React.Fragment key={c._id}>
+                          <tr>
+                            <td>
+                              <input
+                                type="checkbox"
+                                checked={selectedComplaints.includes(c._id)}
+                                onChange={() => toggleComplaint(c._id)}
+                              />
+                            </td>
+                            <td style={{ fontWeight: 600 }}>{c.title}</td>
+                            <td><span className={statusBadge(c.status)}>{c.status}</span></td>
+                            <td>{c.assigned_to?.username || <span className="muted">Unassigned</span>}</td>
+                            <td>{c.category}</td>
+                            <td>
+                              <span className={`sla ${overdue ? "sla--over" : ""}`} style={{ fontSize: "var(--fs-xs)" }}>
+                                {tl?.total > 0
+                                  ? `${tl.days}d ${tl.hours}h ${tl.minutes}m ${tl.seconds}s`
+                                  : "Passed"}
+                              </span>
+                            </td>
+                            <td>
+                              <button onClick={() => toggleComments(c._id)} className="btn btn-ghost btn-sm">💬</button>
                             </td>
                           </tr>
-                        )}
-                      </React.Fragment>
-                    ))}
+                          {openComments[c._id] && (
+                            <tr>
+                              <td colSpan={7} style={{ background: "var(--surface-2)" }}>
+                                <CommentSection complaintId={c._id} />
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
                   </tbody>
-
-
                 </table>
               </div>
             </div>
-          </>
+          </div>
         )}
+
         {activeView === "users" && (
-          <CreateUserForm onCreated={() => setActiveView("dashboard")} />
+          <div className="u-rise" style={{ maxWidth: "40rem" }}>
+            <div className="dash-header">
+              <h1 className="dash-title">Create user</h1>
+            </div>
+            <div className="card card-pad">
+              <CreateUserForm onCreated={() => setActiveView("dashboard")} />
+            </div>
+          </div>
         )}
+
         {activeView === "staff-performance" && (
-          <>
-            <main className="flex-1 p-10 z-10 mt-12">
-
-              {/* HEADER */}
-              <div className="flex justify-between items-center mb-10">
-                <div>
-                  <h1 className="font-orbitron text-3xl text-cyan-400 drop-shadow-md">
-                    Staff Performance
-                  </h1>
-                  <p className="text-white/60 text-sm">
-                    Ratings and feedback summary for all staff
-                  </p>
-                </div>
-
-                <button
-                  onClick={generateReport}
-                  className="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-lg"
-                >
-                  Download Report (CSV)
-                </button>
+          <div className="u-rise">
+            <div className="dash-header" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem" }}>
+              <div>
+                <p className="eyebrow">People</p>
+                <h1 className="dash-title">Staff performance</h1>
+                <p className="dash-sub">Ratings and feedback summary for all staff.</p>
               </div>
+              <button onClick={generateReport} className="btn btn-ghost">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" /></svg>
+                Download report (CSV)
+              </button>
+            </div>
 
-              {/* FILTERS */}
-              <div className="bg-white/10 p-6 rounded-xl mb-8 backdrop-blur-xl mt-3">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <input
-                    className="bg-white/20 p-3 rounded-lg text-white"
-                    placeholder="Search staff..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                  />
+            <div className="toolbar">
+              <input
+                className="input"
+                placeholder="Search staff…"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+              <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="select">
+                <option value="name">Sort by name</option>
+                <option value="rating-high">Best rated first</option>
+                <option value="rating-low">Lowest rated first</option>
+                <option value="total-ratings">Most ratings first</option>
+              </select>
+              <span className="info-pill">{filteredAndSortedStaff.length} staff</span>
+            </div>
 
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                    className="bg-white/20 p-3 rounded-lg text-black"
-                  >
-                    <option value="name">Sort by Name</option>
-                    <option value="rating-high">Best Rated First</option>
-                    <option value="rating-low">Lowest Rated First</option>
-                    <option value="total-ratings">Most Ratings First</option>
-                  </select>
-
-                  <div className="text-white/50 flex items-center">
-                    {filteredAndSortedStaff.length} staff found
-                  </div>
-                </div>
-              </div>
-
-              {/* STAFF LIST */}
-              <div className="space-y-4">
-                {filteredAndSortedStaff.map((staff) => (
-                  <div
-                    key={staff._id}
-                    className="bg-white/10 p-6 rounded-xl border border-white/20 shadow-2xl mb-10 backdrop-blur-xl"
-                  >
-                    <div className="flex justify-between">
-
-                      {/* LEFT */}
-                      <div>
-                        <h3 className="text-xl text-cyan-300 font-bold">{staff.username}</h3>
-                        <p className="text-white/60">{staff.email}</p>
-
-                        <div className="flex items-center gap-3 mt-2">
-                          {renderStars(staff.averageRating)}
-                          <span className="text-white font-semibold">
-                            {staff.averageRating.toFixed(1)}
-                          </span>
-                          <span className="text-white/50">
-                            ({staff.totalRatings} ratings)
-                          </span>
-                        </div>
+            <div className="complaint-list">
+              {filteredAndSortedStaff.map((staff) => (
+                <div key={staff._id} className="card card-pad">
+                  <div className="staff-row">
+                    <div>
+                      <h3 className="complaint-title">{staff.username}</h3>
+                      <p className="muted" style={{ fontSize: "var(--fs-sm)" }}>{staff.email}</p>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginTop: "0.5rem" }}>
+                        {renderStars(staff.averageRating)}
+                        <strong>{staff.averageRating.toFixed(1)}</strong>
+                        <span className="muted">({staff.totalRatings} ratings)</span>
                       </div>
-
-                      {/* RIGHT – DISTRIBUTION */}
-                      <div className="flex gap-3">
-                        {[5, 4, 3, 2, 1].map((star) => (
-                          <div key={star} className="text-center">
-                            <span className="text-xs">{star}★</span>
-                            <div className="w-12 h-2 bg-white/20 rounded mt-1">
-                              {staff.totalRatings > 0 && (
-                                <div
-                                  style={{
-                                    width:
-                                      (staff.distribution[star] /
-                                        staff.totalRatings) *
-                                      100 + "%",
-                                  }}
-                                  className="h-full bg-cyan-400 rounded shadow-[0_0_8px_cyan]"
-                                />
-                              )}
-
-                            </div>
+                    </div>
+                    <div className="rating-dist">
+                      {[5, 4, 3, 2, 1].map((star) => (
+                        <div key={star} className="rating-col">
+                          <span>{star}★</span>
+                          <div className="rating-bar">
+                            {staff.totalRatings > 0 && (
+                              <span style={{ width: (staff.distribution[star] / staff.totalRatings) * 100 + "%" }} />
+                            )}
                           </div>
-                        ))}
-                      </div>
-
+                        </div>
+                      ))}
                     </div>
                   </div>
-                ))}
-              </div>
-            </main>
-          </>
+                </div>
+              ))}
+            </div>
+          </div>
         )}
-
       </main>
+
       <AdminChatbotWidget />
     </div>
-
-
   );
 };
 
@@ -636,12 +479,12 @@ function calculateTimeLeft(deadline) {
   const now = new Date().getTime();
   const due = new Date(deadline).getTime();
   const diff = due - now;
-  const total = diff;
 
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-  const minutes = Math.floor((diff / (1000 * 60)) % 60);
-  const seconds = Math.floor((diff / 1000) % 60);
-
-  return { total, days, hours, minutes, seconds };
+  return {
+    total: diff,
+    days: Math.floor(diff / (1000 * 60 * 60 * 24)),
+    hours: Math.floor((diff / (1000 * 60 * 60)) % 24),
+    minutes: Math.floor((diff / (1000 * 60)) % 60),
+    seconds: Math.floor((diff / 1000) % 60),
+  };
 }
