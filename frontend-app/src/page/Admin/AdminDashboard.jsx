@@ -428,6 +428,15 @@ const AdminDashboard = () => {
                               {c.duplicate_of && (
                                 <span className="badge badge-muted" style={{ marginLeft: "0.5rem" }}>duplicate</span>
                               )}
+                              {c.sla_risk && c.sla_risk.level !== "none" && (
+                                <span
+                                  className={`risk-badge risk-${c.sla_risk.level}`}
+                                  style={{ marginLeft: "0.5rem" }}
+                                  title={c.sla_risk.reasons?.join(" · ")}
+                                >
+                                  SLA {c.sla_risk.score}
+                                </span>
+                              )}
                               {c.image_analysis?.analyzed && (
                                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem", marginTop: "0.4rem" }}>
                                   {c.image_analysis.verified === true && <span className="badge badge-ok">✓ Photo</span>}

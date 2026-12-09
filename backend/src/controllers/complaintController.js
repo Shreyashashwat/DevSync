@@ -267,6 +267,7 @@
 
 import dotenv from "dotenv";
 dotenv.config();
+import { computeSlaRisk, getCategoryAvgResolutionMs } from "../utils/slaRisk.js";
 
 import { taskQueue } from "../queues/queue.js";
 import Complaint from "../models/Complaint.js";
@@ -432,13 +433,26 @@ export const getComplaints = async (req, res) => {
       .populate("assigned_to", "username email ratings")
       .sort({ createdAt: -1 });
 
+    // SLA breach-risk scoring: rank the queue by likelihood of missing deadline
+    const categoryAvgMs = await getCategoryAvgResolutionMs(Complaint, tenantId);
+    const now = Date.now();
+    const scored = complaints.map((c) => {
+      const obj = c.toObject();
+      obj.sla_risk = computeSlaRisk(obj, categoryAvgMs, now);
+      return obj;
+    });
+    scored.sort((a, b) =>
+      (b.sla_risk.score - a.sla_risk.score) ||
+      (new Date(b.createdAt) - new Date(a.createdAt))
+    );
+
     try {
-      await redisClient.setEx(cacheKey, 30, JSON.stringify(complaints));
+      await redisClient.setEx(cacheKey, 30, JSON.stringify(scored));
     } catch (e) {
       console.warn("Redis setEx skipped:", e.message);
     }
 
-    return res.status(200).json(complaints);
+    return res.status(200).json(scored);
   } catch (error) {
     console.error("Get complaints error:", error);
     res.status(500).json({

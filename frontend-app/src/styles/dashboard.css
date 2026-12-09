@@ -270,3 +270,17 @@
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius-sm); padding: 0.5rem 0.7rem; font-size: var(--fs-sm);
 }
+
+/* SLA breach-risk badge */
+.risk-badge {
+  display: inline-flex; align-items: center;
+  padding: 2px 9px; border-radius: 999px;
+  font-size: var(--fs-xs); font-weight: 600; white-space: nowrap;
+  cursor: help;
+}
+.risk-high   { background: #fde2e1; color: #b42318; }
+.risk-medium { background: #fef0c7; color: #b54708; }
+.risk-low    { background: #e7f5ec; color: #067647; }
+[data-theme="dark"] .risk-high   { background: #4a1511; color: #fda29b; }
+[data-theme="dark"] .risk-medium { background: #4a2d05; color: #fdb022; }
+[data-theme="dark"] .risk-low    { background: #0f2e1c; color: #75e0a7; }

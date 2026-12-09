@@ -18,7 +18,7 @@ export default function StaffDashboard() {
   const [updating, setUpdating] = useState(null);
   const [filters, setFilters] = useState({ status: "All", priority: "All" });
   const [search, setSearch] = useState("");
-  const [sortBy, setSortBy] = useState("latest");
+  const [sortBy, setSortBy] = useState("risk");
   const [stats, setStats] = useState(null);
   const [timeLefts, setTimeLefts] = useState({});
   const [userna, setUserna] = useState("");
@@ -120,6 +120,7 @@ export default function StaffDashboard() {
         c.title.toLowerCase().includes(search.toLowerCase())
     )
     .sort((a, b) => {
+      if (sortBy === "risk") return (b.sla_risk?.score || 0) - (a.sla_risk?.score || 0);
       if (sortBy === "latest") return new Date(b.createdAt) - new Date(a.createdAt);
       if (sortBy === "oldest") return new Date(a.createdAt) - new Date(b.createdAt);
       if (sortBy === "priority") {
@@ -188,6 +189,7 @@ export default function StaffDashboard() {
             ))}
           </select>
           <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="select">
+            <option value="risk">SLA risk</option>
             <option value="latest">Latest</option>
             <option value="oldest">Oldest</option>
             <option value="priority">Priority</option>
@@ -239,6 +241,14 @@ export default function StaffDashboard() {
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "0.75rem" }}>
                   {c.category && <span className="badge badge-muted">{c.category}</span>}
                   {c.priority && <span className="badge badge-muted">Priority: {c.priority}</span>}
+                  {c.sla_risk && c.sla_risk.level !== "none" && (
+                    <span
+                      className={`risk-badge risk-${c.sla_risk.level}`}
+                      title={c.sla_risk.reasons?.join(" · ")}
+                    >
+                      SLA risk: {c.sla_risk.score}
+                    </span>
+                  )}
                 </div>
 
                 {c.photo_url && (
