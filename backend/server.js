@@ -18,6 +18,8 @@ import {saveNotificationToken} from "./src/firebase/SaveNotification.js"
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import chatRouts from './src/routes/chatRouts.js'
+import swaggerUi from "swagger-ui-express";
+import { swaggerSpec } from "./src/swagger.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
@@ -39,6 +41,9 @@ app.use(cors({
 app.get('/', (req, res) => {
   res.send('Server is working');
 });
+
+// Interactive API docs
+app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 
 app.use('/api/auth', authRoutes);

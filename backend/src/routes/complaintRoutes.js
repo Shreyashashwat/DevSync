@@ -17,6 +17,8 @@ import { deleteComplaint } from "../controllers/complaintController.js";
 import { updateComplaint } from "../controllers/complaintController.js";
 import { staffBulkUpdateComplaints } from '../controllers/complaintController.js';
 import { checkDuplicates, mergeComplaint } from '../controllers/complaintController.js';
+import { validate } from '../middlewares/validate.js';
+import { createComplaintSchema, updateStatusSchema, checkDuplicatesSchema } from '../validators/schemas.js';
 const router = express.Router();
 const upload = multer({ storage });
 
@@ -30,13 +32,14 @@ router.post(
   protect,
   rateLimiter("submit_complaint", 3, 60),  // 10 complaints per minute
   upload.single('photo'),
+  validate(createComplaintSchema),  // after multer, so req.body is populated
   submitComplaint
 );
 
 router.get('/', protect, getComplaints);
 
 // Duplicate / similar-complaint detection
-router.post('/check-duplicates', protect, checkDuplicates);
+router.post('/check-duplicates', protect, validate(checkDuplicatesSchema), checkDuplicates);
 router.patch('/:id/merge', protect, authorizeRoles('admin', 'staff'), mergeComplaint);
 
 
@@ -44,7 +47,7 @@ router.patch('/:id/merge', protect, authorizeRoles('admin', 'staff'), mergeCompl
 router.patch('/assign', protect, authorizeRoles('admin'), assignComplaint);
 
 
-router.patch('/status', protect, authorizeRoles('staff', 'admin'), updateComplaintStatus);
+router.patch('/status', protect, authorizeRoles('staff', 'admin'), validate(updateStatusSchema), updateComplaintStatus);
 
 router.patch(
   "/assign-bulk",
