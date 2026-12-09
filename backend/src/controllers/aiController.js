@@ -8,7 +8,7 @@ export const aiCategoryPriority = async (req, res) => {
 
     // 1️⃣ Call AI-category
     const aiRes = await axios.post(
-      "http://ai-category:7001/submit",
+      `${process.env.AI_CATEGORY_URL || "http://localhost:7001"}/submit`,
       { title, description },
       { timeout: 15000 }
     );

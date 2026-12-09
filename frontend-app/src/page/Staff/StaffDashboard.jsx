@@ -1,7 +1,16 @@
 import React, { useState, useEffect } from "react";
 import axiosInstance from "../../api/axiosInstance";
 import StatCard from "../../components/StatCard";
-import CommentSection from "../Citizen/CommentSection"; // ✅ SAME AS CITIZEN
+import CommentSection from "../Citizen/CommentSection";
+import "../../styles/dashboard.css";
+
+function statusBadge(status) {
+  const s = (status || "").toUpperCase();
+  if (s === "RESOLVED") return "badge badge-ok";
+  if (s === "CLOSED") return "badge badge-muted";
+  if (s === "OPEN") return "badge badge-warn";
+  return "badge badge-info";
+}
 
 export default function StaffDashboard() {
   const [complaints, setComplaints] = useState([]);
@@ -17,16 +26,11 @@ export default function StaffDashboard() {
   const [rating, setRating] = useState(0);
 
   const [selectedComplaints, setSelectedComplaints] = useState([]);
-  const [bulkStatus, setBulkStatus] = useState("");
 
-  // ✅ COMMENT TOGGLE STATE
   const [openComments, setOpenComments] = useState({});
 
   const toggleComments = (id) => {
-    setOpenComments((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
+    setOpenComments((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   const toggleComplaint = (id) => {
@@ -46,7 +50,7 @@ export default function StaffDashboard() {
           setUserna("Engineer");
           setRatearr([]);
         } else {
-          const assigned = complaintsData.find(c => c?.assigned_to?.username);
+          const assigned = complaintsData.find((c) => c?.assigned_to?.username);
           setUserna(assigned?.assigned_to?.username || "Engineer");
           setRatearr(assigned?.assigned_to?.ratings || []);
         }
@@ -55,7 +59,7 @@ export default function StaffDashboard() {
         setStats(statsRes.data);
 
         const initialTimes = {};
-        complaintsData.forEach(c => {
+        complaintsData.forEach((c) => {
           initialTimes[c._id] = calculateTimeLeft(c.deadline);
         });
         setTimeLefts(initialTimes);
@@ -99,9 +103,7 @@ export default function StaffDashboard() {
         status: newStatus,
       });
       setComplaints((prev) =>
-        prev.map((c) =>
-          c._id === complaintId ? { ...c, status: newStatus } : c
-        )
+        prev.map((c) => (c._id === complaintId ? { ...c, status: newStatus } : c))
       );
       setUpdating(null);
     } catch {
@@ -127,194 +129,172 @@ export default function StaffDashboard() {
       return 0;
     });
 
-  if (loading) {
-    return (
-      <p className="text-center mt-20 text-cyan-400 font-semibold text-lg">
-        Loading complaints...
-      </p>
-    );
-  }
+  if (loading) return <p className="state-center">Loading complaints…</p>;
 
   return (
-    <div className="w-full min-h-screen bg-[#020b1c] text-white overflow-hidden relative">
-      <div className="absolute inset-0 opacity-[0.2] bg-[url('./assets/grid.webp')] bg-contain pointer-events-none mix-blend-overlay"></div>
-      <div className="absolute w-[500px] h-[500px] bg-blue-600 blur-[150px] opacity-20 top-[-100px] left-[-100px]"></div>
-      <div className="absolute w-[500px] h-[500px] bg-cyan-400 blur-[150px] opacity-20 bottom-[-100px] right-[-100px]"></div>
-
-      <div className="min-h-screen w-full relative z-10 p-6 pt-24 lg:pt-28">
-
-        {/* HEADER */}
-        <div className="w-full h-20 bg-[#020b1c]/80 backdrop-blur-xl flex items-center justify-center px-6 border-b border-cyan-500/30 mt-14 shadow-[0_0_15px_rgba(0,243,255,0.2)] rounded-xl">
-          <h1 className="text-3xl font-orbitron font-bold text-cyan-400 drop-shadow-md">
-            Engineer Dashboard
-          </h1>
+    <div className="ds-container" style={{ paddingBlock: "1.75rem" }}>
+      <div className="dash-header u-rise" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem" }}>
+        <div>
+          <p className="eyebrow">Resolution team</p>
+          <h1 className="dash-title">Welcome {userna}</h1>
+          <p className="dash-sub">Manage and resolve the complaints assigned to you.</p>
         </div>
-
-        {/* WELCOME + RATING */}
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-orbitron font-bold text-cyan-400">
-            Welcome {userna}
-          </h2>
-
-          <div className="flex items-center text-2xl">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <span
-                key={i}
-                className={
-                  i <= Math.round(rating)
-                    ? "text-cyan-400 drop-shadow-md scale-110"
-                    : "text-gray-500"
-                }
-              >
-                ★
-              </span>
-            ))}
-            <span className="ml-3 text-cyan-400 text-xl font-semibold">
-              {rating.toFixed(1)} / 5
-            </span>
-          </div>
+        <div className="info-pill" title={`${rating.toFixed(1)} of 5`}>
+          <span aria-hidden="true" style={{ letterSpacing: "1px", color: "#f5a524" }}>
+            {[1, 2, 3, 4, 5].map((i) => (i <= Math.round(rating) ? "★" : "☆")).join("")}
+          </span>
+          <strong style={{ color: "var(--text)" }}>{rating.toFixed(1)}</strong>
+          <span className="muted">/ 5</span>
         </div>
+      </div>
 
-        {/* STATS */}
-        {stats && (
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
-            <StatCard label="Total Assigned" value={stats.total} color="#4db8ff" />
-            <StatCard label="Open" value={stats.open} color="#FFD93C" />
-            <StatCard label="In Progress" value={stats.inProgress} color="#00f3ff" />
-            <StatCard label="Resolved" value={stats.resolved} color="#4CAF50" />
-            <StatCard label="Closed" value={stats.closed} color="#9CA3AF" />
-            <StatCard label="SLA Breaches" value={stats.slaViolations} color="#FF4444" />
-          </div>
-        )}
+      {stats && (
+        <div className="stat-grid" style={{ marginBottom: "1.5rem" }}>
+          <StatCard label="Total assigned" value={stats.total} color="var(--brand)" />
+          <StatCard label="Open" value={stats.open} color="var(--warn)" />
+          <StatCard label="In progress" value={stats.inProgress} color="var(--info)" />
+          <StatCard label="Resolved" value={stats.resolved} color="var(--ok)" />
+          <StatCard label="Closed" value={stats.closed} color="var(--text-muted)" />
+          <StatCard label="SLA breaches" value={stats.slaViolations} color="var(--danger)" />
+        </div>
+      )}
 
-        {/* FILTER BAR */}
-        <div className="flex flex-wrap gap-4 mb-6 bg-cyan-900/10 p-4 rounded-xl border border-cyan-500/30 backdrop-blur-md">
+      {/* FILTER BAR */}
+      <div className="card card-pad" style={{ marginBottom: "1.25rem" }}>
+        <div className="toolbar" style={{ marginBottom: 0 }}>
           <input
             type="text"
-            placeholder="Search by title..."
-            className="flex-1 px-4 py-2 rounded-lg bg-black/40 border border-cyan-400/40 text-[#72b1e7]"
+            placeholder="Search by title…"
+            className="input"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-
-          <select value={filters.status}
+          <select
+            value={filters.status}
             onChange={(e) => setFilters({ ...filters, status: e.target.value })}
-            className="px-4 py-2 rounded-lg text-white border border-cyan-600/40"
+            className="select"
           >
             {["All", "OPEN", "ASSIGNED", "IN_PROGRESS", "RESOLVED", "CLOSED"].map((s) => (
-              <option key={s} className="bg-black">{s}</option>
+              <option key={s}>{s}</option>
             ))}
           </select>
-
-          <select value={filters.priority}
+          <select
+            value={filters.priority}
             onChange={(e) => setFilters({ ...filters, priority: e.target.value })}
-            className="px-4 py-2 rounded-lg text-white border border-cyan-600/40"
+            className="select"
           >
             {["All", "Low", "Medium", "High"].map((p) => (
-              <option key={p} className="bg-black">{p}</option>
+              <option key={p}>{p}</option>
             ))}
           </select>
-
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            className="px-4 py-2 rounded-lg text-white border border-cyan-600/40"
-          >
-            <option value="latest" className="bg-black">Latest</option>
-            <option value="oldest" className="bg-black">Oldest</option>
-            <option value="priority" className="bg-black">Priority</option>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="select">
+            <option value="latest">Latest</option>
+            <option value="oldest">Oldest</option>
+            <option value="priority">Priority</option>
           </select>
         </div>
+      </div>
 
-        {/* COMPLAINT CARDS */}
-        <div className="flex flex-col gap-5">
+      {filteredComplaints.length === 0 ? (
+        <div className="empty-state">
+          <p className="empty-state__title">No complaints match</p>
+          <p className="empty-state__desc">Try adjusting your search or filters.</p>
+        </div>
+      ) : (
+        <div className="complaint-list">
           {filteredComplaints.map((c) => {
             const timeLeft = timeLefts[c._id];
+            const isOverdue = timeLeft?.total <= 0;
 
             return (
-              <div
-                key={c._id}
-                className="glass-panel p-5 transition-all border border-cyan-500/30 shadow-[0_0_15px_rgba(0,243,255,0.05)] hover:shadow-[0_0_25px_rgba(0,243,255,0.15)] rounded-xl"
-              >
-                {/* TITLE + COMMENT BUTTON */}
-                <div className="flex justify-between items-center mb-2">
-                  <div className="flex items-center gap-3">
+              <div key={c._id} className="complaint-card">
+                <div className="complaint-top">
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: "0.6rem", cursor: "pointer" }}>
                     <input
                       type="checkbox"
                       checked={selectedComplaints.includes(c._id)}
                       onChange={() => toggleComplaint(c._id)}
-                      className="accent-[#5779ff] scale-125"
+                      style={{ width: "1.05rem", height: "1.05rem", accentColor: "var(--brand)" }}
                     />
-                    <h3 className="text-xl font-semibold text-cyan-400">
-                      {c.title} <span className="text-cyan-300">({c.status})</span>
-                    </h3>
-                  </div>
-
-                  {/* 💬 COMMENT BUTTON */}
-                  <button
-                    onClick={() => toggleComments(c._id)}
-                    className="px-3 py-1 rounded-lg border border-cyan-400/40 text-cyan-300 hover:bg-cyan-500/20 transition"
-                  >
-                    💬
+                    <span className={statusBadge(c.status)}>{c.status}</span>
+                  </label>
+                  <button onClick={() => toggleComments(c._id)} className="btn btn-ghost btn-sm" aria-label="Toggle comments">
+                    💬 {openComments[c._id] ? "Close" : "Comments"}
                   </button>
                 </div>
 
-                <p className="mt-1 text-[#D9FFE8]">{c.description}</p>
+                <h3 className="complaint-title">
+                  {c.title}
+                  {c.duplicate_count > 0 && (
+                    <span className="badge badge-info" style={{ marginLeft: "0.5rem" }} title="Complaints merged into this one">
+                      🔗 {c.duplicate_count}
+                    </span>
+                  )}
+                  {c.duplicate_of && (
+                    <span className="badge badge-muted" style={{ marginLeft: "0.5rem" }}>duplicate</span>
+                  )}
+                </h3>
+                <p className="complaint-desc">{c.description}</p>
 
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", marginTop: "0.75rem" }}>
+                  {c.category && <span className="badge badge-muted">{c.category}</span>}
+                  {c.priority && <span className="badge badge-muted">Priority: {c.priority}</span>}
+                </div>
 
-                <p className="text-sm mt-2 text-cyan-200">
-                  <strong>Category:</strong> {c.category} |{" "}
-                  <strong>Priority:</strong> {c.priority}
-                </p>
-
-                {timeLeft && (
-                  <p className={`mt-2 font-semibold ${timeLeft.total <= 0 ? "text-red-500" : "text-yellow-400"}`}>
-                    Deadline:{" "}
-                    {timeLeft.total > 0
-                      ? `${timeLeft.days}d ${timeLeft.hours}h ${timeLeft.minutes}m ${timeLeft.seconds}s`
-                      : "Deadline passed"}
-                  </p>
-                )}
                 {c.photo_url && (
                   <img
                     src={c.photo_url}
                     alt="Complaint upload"
-                    className="
-      mt-4
-      w-full
-      max-h-80
-      object-contain
-      rounded-lg
-      border border-cyan-400/40
-      bg-black/40
-    "
+                    style={{ marginTop: "0.9rem", width: "100%", maxHeight: "20rem", objectFit: "contain", borderRadius: "var(--radius-md)", border: "1px solid var(--border)", background: "var(--surface-2)" }}
                   />
                 )}
-
-
-                {/* UPDATE STATUS */}
-                <div className="mt-4">
-                  <label className="mr-2 text-[#4a8ae4]">Update Status:</label>
-                  <select
-                    value={c.status}
-                    disabled={updating === c._id}
-                    onChange={(e) => handleStatusChange(c._id, e.target.value)}
-                    className="px-3 py-2 rounded-lg bg-cyan-500/30 text-white border"
-                  >
-                    {["OPEN", "ASSIGNED", "IN_PROGRESS", "RESOLVED", "CLOSED"].map((s) => (
-                      <option key={s} className="bg-black">{s}</option>
+                                {c.image_analysis?.analyzed && (
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: "0.4rem", marginTop: "0.6rem" }}>
+                    {c.image_analysis.verified === true && <span className="badge badge-ok">✓ Photo matches</span>}
+                    {c.image_analysis.verified === false && <span className="badge badge-warn">⚠ Photo mismatch</span>}
+                    {c.image_analysis.severity && (
+                      <span className={`badge ${
+                        c.image_analysis.severity === "High" ? "badge-danger"
+                        : c.image_analysis.severity === "Medium" ? "badge-warn"
+                        : "badge-muted"}`}>
+                        Severity: {c.image_analysis.severity}
+                      </span>
+                    )}
+                    {(c.image_analysis.tags || []).map((t) => (
+                      <span key={t} className="badge badge-info">{t}</span>
                     ))}
-                  </select>
+                  </div>
+                )}
 
-                  {updating === c._id && (
-                    <span className="ml-3 text-cyan-400 animate-pulse">Updating...</span>
+                <div className="complaint-meta">
+                  {timeLeft && (
+                    <span className={`sla ${isOverdue ? "sla--over" : ""}`}>
+                      {isOverdue
+                        ? "⚠ Deadline passed"
+                        : `⏱ ${timeLeft.days}d ${timeLeft.hours}h ${timeLeft.minutes}m ${timeLeft.seconds}s`}
+                    </span>
                   )}
+
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: "0.6rem" }}>
+                    <label className="label" htmlFor={`st-${c._id}`} style={{ margin: 0 }}>Status</label>
+                    <select
+                      id={`st-${c._id}`}
+                      value={c.status}
+                      disabled={updating === c._id}
+                      onChange={(e) => handleStatusChange(c._id, e.target.value)}
+                      className="select"
+                      style={{ width: "auto" }}
+                    >
+                      {["OPEN", "ASSIGNED", "IN_PROGRESS", "RESOLVED", "CLOSED"].map((s) => (
+                        <option key={s}>{s}</option>
+                      ))}
+                    </select>
+                    {updating === c._id && <span className="muted">Updating…</span>}
+                  </div>
                 </div>
 
-
-                {/* COMMENTS */}
                 {openComments[c._id] && (
-                  <div className="mt-4 border-t border-cyan-500/20 pt-3">
+                  <div className="comments">
                     <CommentSection complaintId={c._id} />
                   </div>
                 )}
@@ -322,7 +302,7 @@ export default function StaffDashboard() {
             );
           })}
         </div>
-      </div>
+      )}
     </div>
   );
 }

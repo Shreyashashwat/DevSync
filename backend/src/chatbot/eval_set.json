@@ -1,0 +1,42 @@
+[
+  {
+    "id": "q1",
+    "question": "What is the status of the broken chair complaint in Meeting Room B?",
+    "expected_keywords": ["chair", "Meeting Room B"]
+  },
+  {
+    "id": "q2",
+    "question": "Are there any complaints about the air conditioning not working?",
+    "expected_keywords": ["air conditioning", "AC"]
+  },
+  {
+    "id": "q3",
+    "question": "Show me complaints related to the washroom or restroom.",
+    "expected_keywords": ["washroom", "restroom", "toilet"]
+  },
+  {
+    "id": "q4",
+    "question": "Which complaints are about electrical or power issues?",
+    "expected_keywords": ["electrical", "power", "wiring"]
+  },
+  {
+    "id": "q5",
+    "question": "Is there a complaint about the internet or wifi being slow?",
+    "expected_keywords": ["internet", "wifi", "network"]
+  },
+  {
+    "id": "q_agg1",
+    "question": "How many complaints are currently open?",
+    "expected_keywords": []
+  },
+  {
+    "id": "q_agg2",
+    "question": "What is the most common complaint category?",
+    "expected_keywords": []
+  },
+  {
+    "id": "q_neg",
+    "question": "Who won the office cricket tournament last year?",
+    "expected_keywords": []
+  }
+]

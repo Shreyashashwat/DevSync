@@ -3,7 +3,8 @@ import numpy as np
 from fastembed import TextEmbedding
 import google.generativeai as genai
 from config import GEMINI_API_KEY, CATEGORY_THRESHOLD
-
+import requests
+import json
 # -------------------------------
 # Gemini setup
 # -------------------------------
@@ -136,3 +137,48 @@ def get_priority(description: str) -> str:
         return "Low"
     else:
         return "Low"  # Default capitalized
+def analyze_image(image_url: str, title: str = "", description: str = "") -> dict:
+    """Gemini Vision: verify a complaint photo, estimate severity, and tag it."""
+    fallback = {"analyzed": False, "verified": None, "severity": None, "tags": [], "summary": ""}
+    if not image_url:
+        return fallback
+
+    try:
+        r = requests.get(image_url, timeout=15)
+        r.raise_for_status()
+        img_bytes = r.content
+        mime = r.headers.get("Content-Type", "image/jpeg").split(";")[0]
+    except Exception as e:
+        print("analyze_image: could not fetch image:", e)
+        return fallback
+
+    prompt = f"""You are reviewing a workplace complaint and its attached photo.
+
+Complaint title: "{title}"
+Complaint description: "{description}"
+
+Look at the image and reply with STRICT JSON only, no extra text:
+{{
+  "matches_description": true or false,
+  "severity": "Low" | "Medium" | "High",
+  "tags": ["2 to 4 short lowercase tags"],
+  "summary": "one short sentence describing the photo"
+}}"""
+
+    try:
+        result = gemini.generate_content([prompt, {"mime_type": mime, "data": img_bytes}])
+        raw = result.text.strip()
+        if raw.startswith("```"):                     # strip ```json ... ``` fences
+            raw = raw[raw.find("{"): raw.rfind("}") + 1]
+        data = json.loads(raw)
+        sev = data.get("severity")
+        return {
+            "analyzed": True,
+            "verified": bool(data.get("matches_description", False)),
+            "severity": sev if sev in ("Low", "Medium", "High") else "Medium",
+            "tags": [str(t) for t in (data.get("tags") or [])][:4],
+            "summary": str(data.get("summary", "")),
+        }
+    except Exception as e:
+        print("analyze_image: Gemini error:", e)
+        return fallback

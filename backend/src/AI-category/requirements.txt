@@ -1,9 +1,18 @@
-fastapi
-uvicorn[standard]
-pymongo[srv]
+# Pinned for a deterministic Docker build (python:3.11-slim).
+# Versions verified to install cleanly with no dependency backtracking.
+fastapi==0.115.12
+uvicorn[standard]==0.34.3
 
-fastembed>=0.3.6
+# MongoDB + SRV (Atlas) support
+pymongo==4.10.1
+dnspython==2.7.0
+
+# Embeddings
+fastembed==0.5.1
 numpy<2
 
-google-generativeai>=0.5.4
-python-dotenv>=1.0.1
+# Gemini
+google-generativeai==0.8.5
+
+python-dotenv==1.0.1
+requests==2.32.3

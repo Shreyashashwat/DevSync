@@ -17,14 +17,14 @@ if (!redisUrl) {
 const redisClient = createClient({
   url: redisUrl,
   socket: {
-    
+    // Keep retrying forever (with a capped delay) so the client self-heals
+    // when Redis comes back — never give up, or every later command throws
+    // "The client is closed".
     reconnectStrategy: (retries) => {
-      if (retries > 5) {
-        console.error("❌ Redis: Stopping reconnection after 5 attempts");
-        return new Error("Too many retries");
+      const delay = Math.min(retries * 300, 3000);
+      if (retries % 10 === 0) {
+        console.log(`⏳ Redis: reconnect attempt ${retries}, retrying every ~${delay}ms...`);
       }
-      const delay = Math.min(retries * 500, 2000);
-      console.log(`⏳ Redis: Retry ${retries}, waiting ${delay}ms...`);
       return delay;
     },
   },

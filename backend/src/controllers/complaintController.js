@@ -24,7 +24,7 @@
 
 //     await user.save();
 
-//     await redisClient.del(`staff_ratings_${user.tenantId}`);
+//     await safeRedisDel(`staff_ratings_${user.tenantId}`);
 
 //     console.log("♻️ Redis cache cleared → staff ratings");
 
@@ -75,9 +75,9 @@
 //     });
 
 //     // Clear Redis cache (admin + citizen complaint list)
-//     await redisClient.del(`complaints:${req.user.tenantId}:citizen:${req.user.id}`);
-//     await redisClient.del(`complaints:${req.user.tenantId}:admin`);
-//     await redisClient.del(`admin_stats_${req.user.tenantId}`);
+//     await safeRedisDel(`complaints:${req.user.tenantId}:citizen:${req.user.id}`);
+//     await safeRedisDel(`complaints:${req.user.tenantId}:admin`);
+//     await safeRedisDel(`admin_stats_${req.user.tenantId}`);
 
 //     console.log("Redis cache cleared → complaint created");
 
@@ -194,9 +194,9 @@
 //     }
 
 //     // Invalidate Redis Cache
-//     await redisClient.del(`complaints:${req.user.tenantId}:admin`);
-//     await redisClient.del(`complaints:${req.user.tenantId}:staff:${staffId}`);
-//     await redisClient.del(`admin_stats_${req.user.tenantId}`);
+//     await safeRedisDel(`complaints:${req.user.tenantId}:admin`);
+//     await safeRedisDel(`complaints:${req.user.tenantId}:staff:${staffId}`);
+//     await safeRedisDel(`admin_stats_${req.user.tenantId}`);
 
 //     console.log("Cache cleared → complaint assigned");
 
@@ -247,9 +247,9 @@
 //     await complaint.save();
 
 //     // Cache invalidation
-//     await redisClient.del(`complaints:${req.user.tenantId}:admin`);
-//     await redisClient.del(`complaints:${req.user.tenantId}:staff:${complaint.assigned_to}`);
-//     await redisClient.del(`admin_stats_${req.user.tenantId}`);
+//     await safeRedisDel(`complaints:${req.user.tenantId}:admin`);
+//     await safeRedisDel(`complaints:${req.user.tenantId}:staff:${complaint.assigned_to}`);
+//     await safeRedisDel(`admin_stats_${req.user.tenantId}`);
 
 //     console.log("Redis cache cleared");
 
@@ -290,7 +290,7 @@ export const rateStaff = async (req, res) => {
 
     await user.save();
 
-    await redisClient.del(`staff_ratings_${user.tenantId}`);
+    await safeRedisDel(`staff_ratings_${user.tenantId}`);
     console.log("♻️ Redis cache cleared → staff ratings");
 
     return res.json({ message: "Rating saved", ratings: user.ratings });
@@ -331,7 +331,7 @@ export const submitComplaint = async (req, res) => {
 
     try {
       const aiRes = await axios.post(
-        "http://ai-category:7001/submit",
+        `${process.env.AI_CATEGORY_URL || "http://localhost:7001"}/submit`,
         { title, description },
         { timeout: 10000 }
       );
@@ -345,6 +345,21 @@ export const submitComplaint = async (req, res) => {
     }
 
     const photo_url = req.file?.path || "";
+        // Gemini Vision analysis of the photo (best-effort — never blocks submission)
+    let image_analysis = { analyzed: false, verified: null, severity: null, tags: [], summary: "" };
+    if (photo_url) {
+      try {
+        const visRes = await axios.post(
+          `${process.env.AI_CATEGORY_URL || "http://localhost:7001"}/analyze-image`,
+          { photo_url, title, description },
+          { timeout: 20000 }
+        );
+        if (visRes?.data) image_analysis = visRes.data;
+        console.log("IMAGE ANALYSIS:", visRes.data);
+      } catch (visErr) {
+        console.warn("Image analysis failed:", visErr.message);
+      }
+    }
 
     const complaint = await Complaint.create({
       tenantId: req.user.tenantId,
@@ -354,6 +369,7 @@ export const submitComplaint = async (req, res) => {
       category,
       priority,
       photo_url,
+      image_analysis,
       location: {
         latitude: latitude ? Number(latitude) : undefined,
         longitude: longitude ? Number(longitude) : undefined,
@@ -362,9 +378,9 @@ export const submitComplaint = async (req, res) => {
     });
 
     // Clear Redis cache
-    await redisClient.del(`complaints:${req.user.tenantId}:citizen:${req.user.id}`);
-    await redisClient.del(`complaints:${req.user.tenantId}:admin`);
-    await redisClient.del(`admin_stats_${req.user.tenantId}`);
+    await safeRedisDel(`complaints:${req.user.tenantId}:citizen:${req.user.id}`);
+    await safeRedisDel(`complaints:${req.user.tenantId}:admin`);
+    await safeRedisDel(`admin_stats_${req.user.tenantId}`);
 
     res.status(201).json({
       success: true,
@@ -394,12 +410,21 @@ export const getComplaints = async (req, res) => {
     if (req.user.role === "citizen") filter.submitted_by = req.user.id;
     if (req.user.role === "staff") filter.assigned_to = req.user.id;
 
+    // Hide complaints that have been merged into another (duplicates).
+    // `null` matches both an explicit null and docs created before this field existed.
+    filter.duplicate_of = null;
+
     const cacheKey = `complaints:${tenantId}:${req.user.role}:${req.user.id || "admin"}`;
 
-    const cached = await redisClient.get(cacheKey);
-    if (cached) {
-      console.log("Complaints served from Redis Cache");
-      return res.status(200).json(JSON.parse(cached));
+    // Cache is best-effort: a Redis failure must never block fetching complaints.
+    try {
+      const cached = await redisClient.get(cacheKey);
+      if (cached) {
+        console.log("Complaints served from Redis Cache");
+        return res.status(200).json(JSON.parse(cached));
+      }
+    } catch (e) {
+      console.warn("Redis get skipped (serving from DB):", e.message);
     }
 
     const complaints = await Complaint.find(filter)
@@ -407,9 +432,11 @@ export const getComplaints = async (req, res) => {
       .populate("assigned_to", "username email ratings")
       .sort({ createdAt: -1 });
 
-    await redisClient.setEx(cacheKey, 30, JSON.stringify(complaints));
-
-    console.log("Complaints cached for 30s");
+    try {
+      await redisClient.setEx(cacheKey, 30, JSON.stringify(complaints));
+    } catch (e) {
+      console.warn("Redis setEx skipped:", e.message);
+    }
 
     return res.status(200).json(complaints);
   } catch (error) {
@@ -510,11 +537,11 @@ export const assignComplaint = async (req, res) => {
     console.log("Job queued → complaintAssigned");
 
     // 🧹 Cache invalidation
-    await redisClient.del(`complaints:${req.user.tenantId}:admin`);
+    await safeRedisDel(`complaints:${req.user.tenantId}:admin`);
     await redisClient.del(
       `complaints:${req.user.tenantId}:staff:${staffId}`
     );
-    await redisClient.del(`admin_stats_${req.user.tenantId}`);
+    await safeRedisDel(`admin_stats_${req.user.tenantId}`);
 
     return res.status(200).json({
       success: true,
@@ -561,9 +588,9 @@ export const updateComplaintStatus = async (req, res) => {
     await complaint.save();
 
     // CACHE INVALIDATION
-    await redisClient.del(`complaints:${req.user.tenantId}:admin`);
-    await redisClient.del(`complaints:${req.user.tenantId}:staff:${complaint.assigned_to}`);
-    await redisClient.del(`admin_stats_${req.user.tenantId}`);
+    await safeRedisDel(`complaints:${req.user.tenantId}:admin`);
+    await safeRedisDel(`complaints:${req.user.tenantId}:staff:${complaint.assigned_to}`);
+    await safeRedisDel(`admin_stats_${req.user.tenantId}`);
 
     console.log("Redis cache cleared → complaint updated");
 
@@ -726,3 +753,164 @@ export const staffBulkUpdateComplaints = async(req,res)=>{
   }
 }
   
+
+
+// =====================================================================
+// DUPLICATE / SIMILAR COMPLAINT DETECTION
+// =====================================================================
+
+// Haversine distance between two lat/lng points, in meters.
+function distanceMeters(lat1, lon1, lat2, lon2) {
+  if ([lat1, lon1, lat2, lon2].some((v) => v === null || v === undefined || isNaN(v))) {
+    return Infinity;
+  }
+  const R = 6371000; // earth radius (m)
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+// Best-effort Redis delete that never throws (so a Redis outage can't 500 a request).
+async function safeRedisDel(key) {
+  try {
+    await redisClient.del(key);
+  } catch (e) {
+    console.warn("Redis del skipped:", e.message);
+  }
+}
+
+/**
+ * POST /api/complaints/check-duplicates
+ * Body: { title, description, latitude?, longitude?, radiusMeters?, excludeId? }
+ * Returns complaints in the same tenant that are semantically similar (and,
+ * when a location is given, geographically nearby). Used BEFORE submitting.
+ */
+export const checkDuplicates = async (req, res) => {
+  try {
+    if (!req.user?.id) {
+      return res.status(401).json({ success: false, message: "Not authenticated" });
+    }
+
+    const { title, description, latitude, longitude, radiusMeters = 500, excludeId } = req.body;
+
+    if (!title?.trim() || !description?.trim()) {
+      return res.status(200).json({ count: 0, matches: [] });
+    }
+
+    let matches = [];
+    try {
+      const ragRes = await axios.post(
+        `${process.env.RAGBOT_URL || "http://localhost:8000"}/similar`,
+        {
+          title: title.trim(),
+          description: description.trim(),
+          tenant_id: String(req.user.tenantId),
+          exclude_id: excludeId || null,
+          top_k: 5,
+          score_threshold: 0.5,
+        },
+        { timeout: 10000 }
+      );
+      matches = ragRes.data?.matches || [];
+    } catch (err) {
+      // Similarity service down should never block complaint submission.
+      console.warn("Duplicate check: ragbot unavailable:", err.message);
+      return res
+        .status(200)
+        .json({ count: 0, matches: [], note: "similarity service unavailable" });
+    }
+
+    // Optional geo filter: keep only matches within radiusMeters of the new complaint.
+    const lat = latitude != null ? Number(latitude) : null;
+    const lng = longitude != null ? Number(longitude) : null;
+    if (lat != null && lng != null && !isNaN(lat) && !isNaN(lng)) {
+      matches = matches
+        .map((m) => {
+          const mlat = m.location?.latitude;
+          const mlng = m.location?.longitude;
+          const dist =
+            mlat != null && mlng != null
+              ? distanceMeters(lat, lng, Number(mlat), Number(mlng))
+              : null;
+          return { ...m, distance_m: dist != null ? Math.round(dist) : null };
+        })
+        .filter((m) => m.distance_m == null || m.distance_m <= Number(radiusMeters));
+    }
+
+    return res.status(200).json({ count: matches.length, matches });
+  } catch (error) {
+    console.error("checkDuplicates error:", error);
+    res.status(500).json({ success: false, message: "Error checking duplicates" });
+  }
+};
+
+/**
+ * PATCH /api/complaints/:id/merge
+ * Body: { primaryId }
+ * Marks complaint :id as a duplicate of primaryId: closes it, links both ways,
+ * and bumps the primary's duplicate_count. Admin/staff only.
+ */
+export const mergeComplaint = async (req, res) => {
+  try {
+    const { id } = req.params; // the duplicate
+    const { primaryId } = req.body; // the canonical complaint to keep
+
+    if (!primaryId) {
+      return res.status(400).json({ success: false, message: "primaryId is required" });
+    }
+    if (String(id) === String(primaryId)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Cannot merge a complaint into itself" });
+    }
+
+    const tenantId = req.user.tenantId;
+    const dup = await Complaint.findOne({ _id: id, tenantId });
+    const primary = await Complaint.findOne({ _id: primaryId, tenantId });
+
+    if (!dup || !primary) {
+      return res.status(404).json({ success: false, message: "Complaint not found" });
+    }
+
+    // Guard against circular / double merges.
+    if (dup.duplicate_of) {
+      return res.status(400).json({ success: false, message: "This complaint is already merged into another." });
+    }
+    if (primary.duplicate_of) {
+      return res.status(400).json({ success: false, message: "Cannot merge into a complaint that is itself a duplicate." });
+    }
+
+    // Link duplicate -> primary and close it.
+    dup.duplicate_of = primary._id;
+    dup.status = "CLOSED";
+    await dup.save();
+
+    // Record on the primary (idempotent).
+    if (!primary.related_complaints.some((r) => String(r) === String(dup._id))) {
+      primary.related_complaints.push(dup._id);
+      primary.duplicate_count = (primary.duplicate_count || 0) + 1;
+      await primary.save();
+    }
+
+    await safeRedisDel(`complaints:${tenantId}:admin`);
+    await safeRedisDel(`admin_stats_${tenantId}`);
+    if (dup.submitted_by) {
+      await safeRedisDel(`complaints:${tenantId}:citizen:${dup.submitted_by}`);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Complaint merged",
+      duplicateId: dup._id,
+      primaryId: primary._id,
+      duplicate_count: primary.duplicate_count,
+    });
+  } catch (error) {
+    console.error("mergeComplaint error:", error);
+    res.status(500).json({ success: false, message: "Error merging complaints" });
+  }
+};

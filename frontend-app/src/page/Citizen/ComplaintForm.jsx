@@ -1,22 +1,30 @@
 import React, { useState, useEffect } from "react";
-import axios from "axios";
 import axiosInstance from "../../api/axiosInstance";
 
-const ComplaintForm = ({ neon }) => {
+function dupStatusClass(status) {
+  const s = (status || "").toUpperCase();
+  if (s === "RESOLVED") return "badge badge-ok";
+  if (s === "CLOSED") return "badge badge-muted";
+  if (s === "OPEN") return "badge badge-warn";
+  return "badge badge-info";
+}
+
+const ComplaintForm = () => {
   const [formData, setFormData] = useState({
     title: "",
     description: "",
-
     address: "",
     latitude: null,
     longitude: null,
     photo: null,
   });
   const [aiPreview, setAiPreview] = useState(null);
-
-
   const [preview, setPreview] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
 
+  // Duplicate detection
+  const [similar, setSimilar] = useState([]);
+  const [checkingDup, setCheckingDup] = useState(false);
 
   useEffect(() => {
     if (!navigator.geolocation) {
@@ -33,12 +41,43 @@ const ComplaintForm = ({ neon }) => {
     );
   }, []);
 
+  // Debounced "is this a duplicate?" check as the user types.
+  useEffect(() => {
+    const t = formData.title.trim();
+    const d = formData.description.trim();
+    if (t.length < 4 || d.length < 10) {
+      setSimilar([]);
+      setCheckingDup(false);
+      return;
+    }
+
+    setCheckingDup(true);
+    const handle = setTimeout(async () => {
+      try {
+        const res = await axiosInstance.post("/api/complaints/check-duplicates", {
+          title: t,
+          description: d,
+          latitude: formData.latitude,
+          longitude: formData.longitude,
+        });
+        setSimilar(res.data?.matches || []);
+      } catch {
+        setSimilar([]);
+      } finally {
+        setCheckingDup(false);
+      }
+    }, 800);
+
+    return () => clearTimeout(handle);
+  }, [formData.title, formData.description, formData.latitude, formData.longitude]);
+
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
   const handlePhotoChange = (e) => {
     const file = e.target.files[0];
+    if (!file) return;
     setFormData({ ...formData, photo: file });
     setPreview(URL.createObjectURL(file));
   };
@@ -68,36 +107,23 @@ const ComplaintForm = ({ neon }) => {
     });
 
     try {
+      setSubmitting(true);
       const token = localStorage.getItem("token");
 
-      const res = await axiosInstance.post(
-        "/api/complaints",
-        data,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+      const res = await axiosInstance.post("/api/complaints", data, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
 
-      // ✅ backend already predicted & saved
-      alert("Complaint submitted successfully22!");
+      const complaint = res.data.complaint || res.data;
 
-      // OPTIONAL: show AI result returned from backend
-      console.log("FULL RESPONSE:", res);
-console.log("DATA:", res.data);
-
- const complaint = res.data.complaint || res.data;
-
-if (complaint?.category && complaint?.priority) {
-  const category = complaint.category;
-  const priority = complaint.priority;
-
-  setAiPreview({ category, priority });
-
-  alert(
-    `Complaint submitted successfully!\n\nDetected Category: ${category}\nDetected Priority: ${priority}`
-  );
-} else {
-  alert("Complaint submitted successfully!");
-}
-
+      if (complaint?.category && complaint?.priority) {
+        setAiPreview({ category: complaint.category, priority: complaint.priority });
+        alert(
+          `Complaint submitted successfully!\n\nDetected Category: ${complaint.category}\nDetected Priority: ${complaint.priority}`
+        );
+      } else {
+        alert("Complaint submitted successfully!");
+      }
 
       setFormData({
         title: "",
@@ -108,114 +134,116 @@ if (complaint?.category && complaint?.priority) {
         photo: null,
       });
       setPreview(null);
-
+      setSimilar([]);
     } catch (err) {
       alert("Error: " + (err.response?.data?.message || err.message));
+    } finally {
+      setSubmitting(false);
     }
   };
 
-
   return (
-    <div className="w-full max-w-lg mx-auto font-orbitron">
-      <div className="">
-        <h2 className="text-center text-2xl font-bold text-cyan-400 mb-6 drop-shadow-md">
-          Submit a Complaint
-        </h2>
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-
-          <div>
-            <label className="block mb-2 text-cyan-300 font-medium tracking-wide">Title</label>
-            <input
-              type="text"
-              name="title"
-              value={formData.title}
-              onChange={handleChange}
-              placeholder="Complaint Title"
-              required
-              className="neon-input w-full p-3 rounded-lg bg-black/40 text-white placeholder-cyan-200/50"
-            />
-          </div>
-
-          <div>
-            <label className="block mb-2 text-cyan-300 font-medium tracking-wide">Description</label>
-            <textarea
-              name="description"
-              value={formData.description}
-              onChange={handleChange}
-              rows="5"
-              required
-              placeholder="Complaint Description"
-              className="neon-input w-full p-3 rounded-lg bg-black/40 text-white placeholder-cyan-200/50"
-            />
-          </div>
-
-          <div>
-            <label className="block mb-2 text-cyan-300 font-medium tracking-wide">Address (optional)</label>
-            <input
-              type="text"
-              name="address"
-              value={formData.address}
-              onChange={handleChange}
-              placeholder="Your Address"
-              className="neon-input w-full p-3 rounded-lg bg-black/40 text-white placeholder-cyan-200/50"
-            />
-          </div>
-
-          <div>
-            <label className="block mb-2 text-cyan-300 font-medium tracking-wide">Photo (optional)</label>
-            <input
-              type="file"
-              accept="image/*"
-              onChange={handlePhotoChange}
-              className="mt-1 block w-full text-sm text-cyan-300
-                file:mr-4 file:py-2 file:px-4
-                file:rounded-full file:border-0
-                file:text-sm file:font-semibold
-                file:bg-cyan-900/40 file:text-cyan-300
-                hover:file:bg-cyan-900/60
-                cursor-pointer"
-            />
-            {preview && (
-              <img
-                src={preview}
-                alt="Preview"
-                className="w-full mt-2 rounded-lg border border-cyan-500/30 shadow-[0_0_10px_rgba(0,243,255,0.2)]"
-              />
-            )}
-          </div>
-
-          {formData.latitude && (
-            <p className="text-cyan-200 text-sm">
-              📍 Location: {formData.latitude.toFixed(5)}, {formData.longitude.toFixed(5)}
-            </p>
-          )}
-
-          <button
-            type="button"
-            onClick={refreshLocation}
-            className="w-full py-2 rounded-lg border border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/20 transition font-semibold"
-          >
-            Confirm / Update Location
-          </button>
-
-          {aiPreview && (
-            <div className="p-4 bg-cyan-900/20 border border-cyan-500/30 rounded-lg text-cyan-200">
-              <p><b>Predicted Category:</b> {aiPreview.category}</p>
-              <p><b>Predicted Priority:</b> {aiPreview.priority}</p>
-            </div>
-          )}
-
-          <button
-            type="submit"
-            className="neon-btn w-full py-3 rounded-lg font-bold text-lg bg-gradient-to-r from-blue-600/30 to-cyan-400/30 hover:from-blue-600/50 hover:to-cyan-400/50 border border-cyan-400/50 text-cyan-50"
-          >
-            Submit Complaint
-          </button>
-
-        </form>
+    <form onSubmit={handleSubmit} className="form-grid">
+      <div className="field">
+        <label className="label" htmlFor="title">Title</label>
+        <input
+          id="title"
+          type="text"
+          name="title"
+          value={formData.title}
+          onChange={handleChange}
+          placeholder="e.g. Broken AC in Meeting Room 3"
+          required
+          className="input"
+        />
       </div>
-    </div>
+
+      <div className="field">
+        <label className="label" htmlFor="description">Description</label>
+        <textarea
+          id="description"
+          name="description"
+          value={formData.description}
+          onChange={handleChange}
+          rows="5"
+          required
+          placeholder="Describe the problem, when it started, and any details that help."
+          className="textarea"
+        />
+        {checkingDup && <span className="muted" style={{ fontSize: "var(--fs-xs)" }}>Checking for similar reports…</span>}
+      </div>
+
+      {/* Duplicate / similar warning */}
+      {similar.length > 0 && (
+        <div className="dup-banner u-fade" role="status">
+          <div className="dup-banner__head">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>
+            <strong>{similar.length} similar {similar.length === 1 ? "report" : "reports"} nearby</strong>
+          </div>
+          <p className="muted" style={{ fontSize: "var(--fs-sm)", margin: "0.25rem 0 0.6rem" }}>
+            This issue may already have been reported. Check below before submitting a duplicate — you can still continue if it’s a different issue.
+          </p>
+          <ul className="dup-list">
+            {similar.map((m) => (
+              <li key={m.id} className="dup-item">
+                <span className="dup-item__title">{m.title}</span>
+                <span className="dup-item__meta">
+                  <span className={dupStatusClass(m.status)}>{m.status}</span>
+                  {m.distance_m != null && <span className="muted">~{m.distance_m} m away</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="field">
+        <label className="label" htmlFor="address">Location <span className="muted">(optional)</span></label>
+        <input
+          id="address"
+          type="text"
+          name="address"
+          value={formData.address}
+          onChange={handleChange}
+          placeholder="Floor, room, or area — e.g. 2nd floor, Room 204"
+          className="input"
+        />
+      </div>
+
+      <div className="field">
+        <label className="label" htmlFor="photo">Photo <span className="muted">(optional)</span></label>
+        <label className="file-drop" htmlFor="photo">
+          {preview ? "Change photo" : "Click to upload an image"}
+          <input id="photo" type="file" accept="image/*" onChange={handlePhotoChange} hidden />
+        </label>
+        {preview && <img src={preview} alt="Preview" className="file-preview" />}
+      </div>
+
+      <div className="form-row" style={{ alignItems: "center" }}>
+        {formData.latitude ? (
+          <span className="info-pill">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
+            {formData.latitude.toFixed(5)}, {formData.longitude.toFixed(5)}
+          </span>
+        ) : (
+          <span className="info-pill muted">Locating…</span>
+        )}
+        <button type="button" onClick={refreshLocation} className="btn btn-ghost btn-sm">
+          Update location
+        </button>
+      </div>
+
+      {aiPreview && (
+        <div className="ai-chip-row">
+          <span className="badge badge-info">Category: {aiPreview.category}</span>
+          <span className="badge badge-warn">Priority: {aiPreview.priority}</span>
+        </div>
+      )}
+
+      <button type="submit" disabled={submitting} className="btn btn-primary btn-lg btn-block">
+        {submitting ? "Submitting…" : "Submit complaint"}
+      </button>
+    </form>
   );
 };
 

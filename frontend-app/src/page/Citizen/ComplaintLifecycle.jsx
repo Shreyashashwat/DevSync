@@ -1,11 +1,23 @@
 // src/page/Citizen/ComplaintLifecycle.jsx
 import React, { useEffect, useState } from "react";
-import axios from "axios";
 import axiosInstance from "../../api/axiosInstance";
 import { Rating, Star } from "@smastrom/react-rating";
 import "@smastrom/react-rating/style.css";
 
 import CommentSection from "./CommentSection";
+
+const starStyles = {
+  itemShapes: Star,
+  activeFillColor: "#f5a524",
+  inactiveFillColor: "var(--surface-3)",
+};
+
+function statusClass(status) {
+  const s = (status || "").toUpperCase();
+  if (s === "RESOLVED") return "badge badge-ok";
+  if (s === "OPEN") return "badge badge-warn";
+  return "badge badge-info";
+}
 
 export default function ComplaintLifecycle() {
   const [complaints, setComplaints] = useState([]);
@@ -25,19 +37,13 @@ export default function ComplaintLifecycle() {
     }
   });
 
-  // ✅ ADD: comment toggle state
   const [openComments, setOpenComments] = useState({});
 
-  // ✅ ADD: toggle function
   const toggleComments = (complaintId) => {
-    setOpenComments((prev) => ({
-      ...prev,
-      [complaintId]: !prev[complaintId],
-    }));
+    setOpenComments((prev) => ({ ...prev, [complaintId]: !prev[complaintId] }));
   };
 
   /* ---------------- FETCH COMPLAINTS ---------------- */
-
   const fetchComplaints = async () => {
     setLoading(true);
     setError("");
@@ -68,9 +74,7 @@ export default function ComplaintLifecycle() {
         const myRatingObj = c.assigned_to?.ratings?.find(
           (r) => r.rater === localStorage.getItem("userId")
         );
-        if (myRatingObj) {
-          backendRatings[c._id] = myRatingObj.rating;
-        }
+        if (myRatingObj) backendRatings[c._id] = myRatingObj.rating;
       });
 
       const stored = (() => {
@@ -96,7 +100,6 @@ export default function ComplaintLifecycle() {
   }, []);
 
   /* ---------------- SLA COUNTDOWN ---------------- */
-
   useEffect(() => {
     const interval = setInterval(() => {
       const updated = {};
@@ -110,7 +113,6 @@ export default function ComplaintLifecycle() {
   }, [complaints]);
 
   /* ---------------- CRUD ---------------- */
-
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this complaint?")) return;
     await axiosInstance.delete(`/api/complaints/${id}`);
@@ -124,9 +126,7 @@ export default function ComplaintLifecycle() {
     formData.append("category", editComplaint.category);
     formData.append("priority", editComplaint.priority);
 
-    if (editImageFile) {
-      formData.append("photo", editImageFile);
-    }
+    if (editImageFile) formData.append("photo", editImageFile);
 
     const res = await axiosInstance.patch(
       `/api/complaints/${editComplaint._id}`,
@@ -144,7 +144,6 @@ export default function ComplaintLifecycle() {
   };
 
   /* ---------------- RATINGS ---------------- */
-
   const handleRatingChange = (complaintId, newRating) => {
     setRatings((prev) => {
       const updated = { ...prev, [complaintId]: newRating };
@@ -168,131 +167,82 @@ export default function ComplaintLifecycle() {
   };
 
   /* ---------------- UI ---------------- */
-
-  if (loading) return <p className="text-[#B4FF5A]">Loading complaints...</p>;
+  if (loading) return <p className="state-center">Loading complaints…</p>;
 
   if (error)
     return (
-      <div className="text-[#B4FF5A]">
-        <p>{error}</p>
-        <button onClick={fetchComplaints}>Retry</button>
+      <div className="empty-state">
+        <p className="empty-state__title">Couldn’t load complaints</p>
+        <p className="empty-state__desc">{error}</p>
+        <button onClick={fetchComplaints} className="btn btn-ghost" style={{ marginTop: "1rem" }}>
+          Retry
+        </button>
+      </div>
+    );
+
+  if (!complaints.length)
+    return (
+      <div className="empty-state">
+        <p className="empty-state__title">No complaints yet</p>
+        <p className="empty-state__desc">Complaints you file will appear here with live status.</p>
       </div>
     );
 
   return (
-    <>
-      <div className="space-y-6 mt-6">
-        {complaints.map((c) => {
-          const timeLeft = timeLefts[c._id];
-          const isOverdue = timeLeft?.total <= 0;
+    <div className="complaint-list">
+      {complaints.map((c) => {
+        const timeLeft = timeLefts[c._id];
+        const isOverdue = timeLeft?.total <= 0;
 
-          return (
-            <div
-              key={c._id}
-              className="
-              relative
-              glass-panel
-              rounded-2xl
-              border border-cyan-500/30
-              p-6
-              shadow-[0_0_15px_rgba(0,243,255,0.05)]
-              hover:shadow-[0_0_25px_rgba(0,243,255,0.15)]
-              transition-all
-            "
-            >
-              {/* STATUS BADGE */}
-              <span
-                className={`
-                absolute top-4 left-4 px-3 py-1 text-xs rounded-full font-semibold border
-                ${c.status === "OPEN"
-                    ? "bg-yellow-400/10 text-yellow-300 border-yellow-400/30"
-                    : c.status === "RESOLVED"
-                      ? "bg-green-400/10 text-green-300 border-green-400/30"
-                      : "bg-blue-400/10 text-blue-300 border-blue-400/30"
-                  }
-              `}
-              >
-                {c.status}
-              </span>
-
-              {/* COMMENT TOGGLE */}
-              <button
-                onClick={() => toggleComments(c._id)}
-                className="
-                absolute top-4 right-4
-                px-3 py-1 text-xs font-semibold
-                rounded-md
-                border border-cyan-400/40
-                text-cyan-300
-                bg-black/30
-                hover:bg-cyan-500/20
-                hover:scale-105
-                transition-all
-              "
-              >
+        return (
+          <div key={c._id} className="complaint-card">
+            <div className="complaint-top">
+              <span className={statusClass(c.status)}>{c.status}</span>
+              <button onClick={() => toggleComments(c._id)} className="btn btn-ghost btn-sm">
                 {openComments[c._id] ? "Close" : "Comments"}
               </button>
+            </div>
 
-              {/* CONTENT */}
-              <div className="mt-6 space-y-3">
-                <h3 className="text-xl font-bold font-orbitron text-cyan-400 drop-shadow-md">
-                  {c.title}
-                </h3>
+            <h3 className="complaint-title">{c.title}</h3>
+            <p className="complaint-desc">{c.description}</p>
 
-                <p className="text-cyan-100/80 leading-relaxed font-inter">
-                  {c.description}
-                </p>
-              </div>
+            <div className="complaint-meta">
+              {timeLeft && (
+                <span className={`sla ${isOverdue ? "sla--over" : ""}`}>
+                  {isOverdue ? (
+                    <>⚠ Deadline passed</>
+                  ) : (
+                    <>⏱ {timeLeft.days}d {timeLeft.hours}h {timeLeft.minutes}m {timeLeft.seconds}s</>
+                  )}
+                </span>
+              )}
 
-              {/* SLA + RATING */}
-              <div className="flex flex-wrap items-center justify-between gap-4 mt-6">
-                {/* SLA */}
-                {timeLeft && (
-                  <p
-                    className={`text-sm font-medium ${isOverdue ? "text-red-400 drop-shadow-[0_0_5px_rgba(248,113,113,0.5)]" : "text-yellow-300"
-                      }`}
-                  >
-                    {isOverdue
-                      ? "⚠ Deadline passed"
-                      : `⏱ ${timeLeft.days}d ${timeLeft.hours}h ${timeLeft.minutes}m ${timeLeft.seconds}s`}
-                  </p>
-                )}
-
-                {/* RATING */}
-                {c.status == "RESOLVED" && (
-                  <Rating
-                    style={{ maxWidth: 120 }}
-                    value={ratings[c._id] || 0}
-                    onChange={(r) => {
-                      submitRating(c._id, r);
-                      handleRatingChange(c._id, r);
-                    }}
-                    itemStyles={{
-                      itemShapes: Star,
-                      activeFillColor: '#00f3ff',
-                      inactiveFillColor: 'rgba(0, 243, 255, 0.2)'
-                    }}
-                  />
-                )}
-              </div>
-
-              {/* COMMENTS PANEL */}
-              {openComments[c._id] && (
-                <div className="mt-6 pt-4 border-t border-cyan-500/20">
-                  <CommentSection complaintId={c._id} />
-                </div>
+              {c.status === "RESOLVED" && (
+                <Rating
+                  style={{ maxWidth: 120 }}
+                  value={ratings[c._id] || 0}
+                  onChange={(r) => {
+                    submitRating(c._id, r);
+                    handleRatingChange(c._id, r);
+                  }}
+                  itemStyles={starStyles}
+                />
               )}
             </div>
-          );
-        })}
-      </div>
-    </>
-  );
 
+            {openComments[c._id] && (
+              <div className="comments">
+                <CommentSection complaintId={c._id} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 /* ---------------- UTIL ---------------- */
-
 function calculateTimeLeft(deadline) {
   if (!deadline) return { total: 0 };
   const diff = new Date(deadline) - Date.now();

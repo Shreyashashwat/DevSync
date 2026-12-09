@@ -16,6 +16,7 @@ import {
 import { deleteComplaint } from "../controllers/complaintController.js";
 import { updateComplaint } from "../controllers/complaintController.js";
 import { staffBulkUpdateComplaints } from '../controllers/complaintController.js';
+import { checkDuplicates, mergeComplaint } from '../controllers/complaintController.js';
 const router = express.Router();
 const upload = multer({ storage });
 
@@ -33,6 +34,10 @@ router.post(
 );
 
 router.get('/', protect, getComplaints);
+
+// Duplicate / similar-complaint detection
+router.post('/check-duplicates', protect, checkDuplicates);
+router.patch('/:id/merge', protect, authorizeRoles('admin', 'staff'), mergeComplaint);
 
 
 

@@ -6,7 +6,7 @@ export const askChatbot = async (req, res) => {
     const { tenantId, role, id } = req.user;
 
     const response = await axios.post(
-      "http://ragbot:8000/ask",
+      `${process.env.RAGBOT_URL || "http://localhost:8000"}/ask`,
       {
         question,
         tenant_id: tenantId,

@@ -2,7 +2,7 @@
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict
 from db import complaints
-from processor import get_category, get_priority
+from processor import get_category, get_priority,analyze_image
 
 app = FastAPI()
 
@@ -27,3 +27,11 @@ async def submit(c: ComplaintIn):
         "category": category,
         "priority": priority
     }
+class ImageIn(BaseModel):
+    photo_url: str
+    title: str = ""
+    description: str = ""
+
+@app.post("/analyze-image")
+async def analyze_image_endpoint(c: ImageIn):
+    return analyze_image(c.photo_url, c.title, c.description)

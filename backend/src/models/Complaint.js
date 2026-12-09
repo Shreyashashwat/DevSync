@@ -84,6 +84,31 @@ const ComplaintSchema = new Schema(
       longitude: { type: Number },
       address: { type: String, trim: true },
     },
+        // Gemini Vision analysis of the complaint photo
+    image_analysis: {
+      analyzed: { type: Boolean, default: false },
+      verified: { type: Boolean, default: null },   // does the photo match the complaint?
+      severity: { type: String, default: null },    // "Low" | "Medium" | "High"
+      tags:     [{ type: String }],
+      summary:  { type: String, default: "" },
+    },
+
+    // Duplicate / similar-complaint linking
+    duplicate_of: {
+      type: Schema.Types.ObjectId,
+      ref: "Complaint",
+      default: null,
+    },
+    related_complaints: [
+      {
+        type: Schema.Types.ObjectId,
+        ref: "Complaint",
+      },
+    ],
+    duplicate_count: {
+      type: Number,
+      default: 0,
+    },
 
     deadline: {
       type: Date,

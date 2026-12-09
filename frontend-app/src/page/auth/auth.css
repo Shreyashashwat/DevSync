@@ -1,0 +1,85 @@
+/* ============================================================
+   Auth pages (Login / Register) — tokens from index.css
+   ============================================================ */
+
+.auth-wrap {
+  min-height: calc(100vh - 4rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-block: clamp(2rem, 6vw, 4rem);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 27rem;
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+}
+
+.auth-card--wide { max-width: 32rem; }
+
+.auth-head { margin-bottom: 1.5rem; }
+
+.auth-title {
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  margin-top: 0.35rem;
+}
+
+.auth-subtitle {
+  margin-top: 0.5rem;
+  font-size: var(--fs-sm);
+}
+
+.auth-form { display: flex; flex-direction: column; gap: 1.1rem; }
+
+.auth-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.1rem;
+}
+.auth-grid .field.col-span { grid-column: 1 / -1; }
+
+/* Password show/hide affix */
+.input-affix { position: relative; display: flex; align-items: center; }
+.input-affix .input { padding-right: 4rem; }
+.affix-btn {
+  position: absolute;
+  right: 0.4rem;
+  padding: 0.35rem 0.6rem;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color var(--dur-2), background-color var(--dur-2);
+}
+.affix-btn:hover { color: var(--brand); background: var(--surface-3); }
+
+.auth-error {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--danger);
+  background: var(--danger-weak);
+  border: 1px solid color-mix(in srgb, var(--danger) 30%, transparent);
+  border-radius: var(--radius-md);
+  padding: 0.7rem 0.85rem;
+}
+
+.auth-foot {
+  margin-top: 1.4rem;
+  text-align: center;
+  font-size: var(--fs-sm);
+}
+
+.auth-link { font-weight: 600; color: var(--brand); }
+.auth-link:hover { text-decoration: underline; }
+
+@media (max-width: 480px) {
+  .auth-grid { grid-template-columns: 1fr; }
+}

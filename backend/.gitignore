@@ -20,3 +20,11 @@ build/
 Thumbs.db
 
 .vscode/
+
+# Secrets & data — never commit
+src/firebase/serviceAccountKey.json
+users.csv
+uploads/
+venv/
+__pycache__/
+*.pyc

@@ -2,7 +2,7 @@ import uuid
 import logging
 import threading
 import time
-from config import model, qdrant, docs, COLLECTION_NAME, mongo
+from config import model, qdrant, docs, COLLECTION_NAME, mongo, sparse_model
 from qdrant_client.models import PointStruct
 from qdrant_client import models
 from bson import ObjectId
@@ -32,10 +32,23 @@ def upsert_vector(doc: dict):
         return
 
     vector = model.encode(text).tolist()
+    sp = next(sparse_model.embed(text))   # sparse (BM25) vector for the document
+
+    loc = doc.get("location") or {}
+
+    # Qdrant point IDs must be an unsigned int or a UUID — a Mongo ObjectId is
+    # neither, so derive a stable UUID from it. The real Mongo id stays in doc_id.
+    point_id = str(uuid.uuid5(uuid.NAMESPACE_OID, mongo_id))
 
     point = PointStruct(
-        id=mongo_id,  # ✅ Use MongoDB ID as Qdrant point ID
-        vector=vector,
+        id=point_id,
+        vector={
+            "dense": vector,
+            "sparse": models.SparseVector(
+                indices=sp.indices.tolist(),
+                values=sp.values.tolist(),
+            ),
+        },
         payload={
             "doc_id": mongo_id,
 
@@ -51,6 +64,10 @@ def upsert_vector(doc: dict):
             "priority": doc.get("priority", "Low"),
             "status": doc.get("status", "Open"),
             "title": doc.get("title", "Untitled Complaint"),
+
+            # ✅ GEO (for "nearby" duplicate detection)
+            "latitude": loc.get("latitude"),
+            "longitude": loc.get("longitude"),
         }
     )
 
@@ -109,10 +126,10 @@ def start_sync():
     if not check_replica_set():
         logger.info("📊 Falling back to manual sync mode")
         return  # Exit gracefully without crashing
-    
+
     logger.info("🔄 Starting real-time sync: complaint_db.complaints → Qdrant")
     resume_token = None
-    
+
     while True:
         try:
             with docs.watch(resume_after=resume_token) as stream:
@@ -134,7 +151,7 @@ def run_background_sync():
             logger.error(f"❌ Sync thread failed: {e}")
             logger.warning("⚠️ Real-time sync is not running")
             logger.info("💡 You can still use the service, but run backfill.py to sync data")
-    
+
     thread = threading.Thread(target=safe_start, daemon=True)
     thread.start()
     logger.info("🚀 Background sync thread started")
