@@ -42,6 +42,15 @@ const AdminDashboard = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [staffList2, setStaffList2] = useState([]);
 
+  // Complaints view: search + status filter
+  const [cSearch, setCSearch] = useState("");
+  const [cStatus, setCStatus] = useState("All");
+  const visibleComplaints = complaints.filter(
+    (c) =>
+      (cStatus === "All" || c.status === cStatus) &&
+      (c.title || "").toLowerCase().includes(cSearch.toLowerCase())
+  );
+
   const toggleComments = (id) => {
     setOpenComments((prev) => ({ ...prev, [id]: !prev[id] }));
   };
@@ -358,30 +367,52 @@ const AdminDashboard = () => {
 
         {activeView === "complaints" && (
           <div className="u-rise">
-            <div className="dash-header" style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", gap: "1rem" }}>
-              <div>
-                <p className="eyebrow">Queue</p>
-                <h1 className="dash-title">All complaints</h1>
+            <div className="dash-header">
+              <p className="eyebrow">Queue</p>
+              <h1 className="dash-title">All complaints</h1>
+              <p className="dash-sub">
+                {visibleComplaints.length} of {complaints.length} shown
+                {cStatus !== "All" ? ` · ${cStatus}` : ""}
+              </p>
+            </div>
+
+            {/* Filter toolbar */}
+            <div className="card card-pad" style={{ marginBottom: "1rem" }}>
+              <div className="toolbar" style={{ marginBottom: 0 }}>
+                <input
+                  className="input"
+                  placeholder="Search by title…"
+                  value={cSearch}
+                  onChange={(e) => setCSearch(e.target.value)}
+                />
+                <select className="select" value={cStatus} onChange={(e) => setCStatus(e.target.value)}>
+                  {["All", "OPEN", "ASSIGNED", "IN_PROGRESS", "RESOLVED", "CLOSED"].map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
               </div>
-              <div style={{ display: "flex", gap: "0.6rem", alignItems: "flex-end", flexWrap: "wrap" }}>
-                <div className="field">
-                  <label className="label">Assign selected to</label>
+            </div>
+
+            {/* Contextual bulk-action bar — only when rows are selected */}
+            {selectedComplaints.length > 0 && (
+              <div className="bulk-bar">
+                <span className="bulk-bar__count">{selectedComplaints.length} selected</span>
+                <div className="bulk-bar__actions">
                   <select
                     className="select"
                     value={assignData.staffId}
                     onChange={(e) => setAssignData({ ...assignData, staffId: e.target.value })}
                   >
-                    <option value="">Select team member</option>
+                    <option value="">Assign to…</option>
                     {staffList.map((s) => (
                       <option key={s._id} value={s._id}>{s.username}</option>
                     ))}
                   </select>
+                  <button onClick={handleBulkAssign} className="btn btn-primary btn-sm">Assign</button>
+                  <button onClick={() => setSelectedComplaints([])} className="btn btn-ghost btn-sm">Clear</button>
                 </div>
-                <button onClick={handleBulkAssign} className="btn btn-primary">
-                  Assign selected ({selectedComplaints.length})
-                </button>
               </div>
-            </div>
+            )}
 
             <div className="card">
               <div className="table-wrap">
@@ -391,8 +422,9 @@ const AdminDashboard = () => {
                       <th style={{ width: "2.5rem" }}>
                         <input
                           type="checkbox"
+                          checked={visibleComplaints.length > 0 && selectedComplaints.length === visibleComplaints.length}
                           onChange={(e) =>
-                            setSelectedComplaints(e.target.checked ? complaints.map((c) => c._id) : [])
+                            setSelectedComplaints(e.target.checked ? visibleComplaints.map((c) => c._id) : [])
                           }
                         />
                       </th>
@@ -405,7 +437,17 @@ const AdminDashboard = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {complaints.map((c) => {
+                    {visibleComplaints.length === 0 && (
+                      <tr>
+                        <td colSpan={7}>
+                          <div className="empty-state" style={{ padding: "2.5rem 0" }}>
+                            <p className="empty-state__title">No complaints match</p>
+                            <p className="empty-state__desc">Try a different search or status filter.</p>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                    {visibleComplaints.map((c) => {
                       const tl = timeLefts[c._id];
                       const overdue = !(tl?.total > 0);
                       return (
@@ -418,42 +460,34 @@ const AdminDashboard = () => {
                                 onChange={() => toggleComplaint(c._id)}
                               />
                             </td>
-                            <td style={{ fontWeight: 600 }}>
-                              {c.title}
-                              {c.duplicate_count > 0 && (
-                                <span className="badge badge-info" style={{ marginLeft: "0.5rem" }} title="Complaints merged into this one">
-                                  🔗 {c.duplicate_count}
-                                </span>
-                              )}
-                              {c.duplicate_of && (
-                                <span className="badge badge-muted" style={{ marginLeft: "0.5rem" }}>duplicate</span>
-                              )}
-                              {c.sla_risk && c.sla_risk.level !== "none" && (
-                                <span
-                                  className={`risk-badge risk-${c.sla_risk.level}`}
-                                  style={{ marginLeft: "0.5rem" }}
-                                  title={c.sla_risk.reasons?.join(" · ")}
-                                >
-                                  SLA {c.sla_risk.score}
-                                </span>
-                              )}
-                              {c.image_analysis?.analyzed && (
-                                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.3rem", marginTop: "0.4rem" }}>
-                                  {c.image_analysis.verified === true && <span className="badge badge-ok">✓ Photo</span>}
-                                  {c.image_analysis.verified === false && <span className="badge badge-warn">⚠ Mismatch</span>}
-                                  {c.image_analysis.severity && (
-                                    <span className={`badge ${
-                                      c.image_analysis.severity === "High" ? "badge-danger"
-                                      : c.image_analysis.severity === "Medium" ? "badge-warn"
-                                      : "badge-muted"}`}>
-                                      {c.image_analysis.severity}
-                                    </span>
-                                  )}
-                                  {(c.image_analysis.tags || []).slice(0, 3).map((t) => (
-                                    <span key={t} className="badge badge-muted">{t}</span>
-                                  ))}
-                                </div>
-                              )}
+                            <td className="cell-title">
+                              <div className="cell-title__name">{c.title}</div>
+                              <div className="cell-badges">
+                                {c.sla_risk && c.sla_risk.level !== "none" && (
+                                  <span
+                                    className={`risk-badge risk-${c.sla_risk.level}`}
+                                    title={c.sla_risk.reasons?.join(" · ")}
+                                  >
+                                    SLA {c.sla_risk.score}
+                                  </span>
+                                )}
+                                {c.duplicate_count > 0 && (
+                                  <span className="badge badge-info" title="Complaints merged into this one">
+                                    🔗 {c.duplicate_count}
+                                  </span>
+                                )}
+                                {c.duplicate_of && <span className="badge badge-muted">duplicate</span>}
+                                {c.image_analysis?.verified === true && <span className="badge badge-ok">✓ Photo</span>}
+                                {c.image_analysis?.verified === false && <span className="badge badge-warn">⚠ Mismatch</span>}
+                                {c.image_analysis?.severity && (
+                                  <span className={`badge ${
+                                    c.image_analysis.severity === "High" ? "badge-danger"
+                                    : c.image_analysis.severity === "Medium" ? "badge-warn"
+                                    : "badge-muted"}`}>
+                                    {c.image_analysis.severity}
+                                  </span>
+                                )}
+                              </div>
                             </td>
                             <td><span className={statusBadge(c.status)}>{c.status}</span></td>
                             <td>{c.assigned_to?.username || <span className="muted">Unassigned</span>}</td>

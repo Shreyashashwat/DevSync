@@ -284,3 +284,85 @@
 [data-theme="dark"] .risk-high   { background: #4a1511; color: #fda29b; }
 [data-theme="dark"] .risk-medium { background: #4a2d05; color: #fdb022; }
 [data-theme="dark"] .risk-low    { background: #0f2e1c; color: #75e0a7; }
+
+/* ============================================================
+   Staff status slider (replaces the status dropdown)
+   ============================================================ */
+.status-slider { flex: 1 1 18rem; min-width: 0; max-width: 24rem; }
+.status-slider__head {
+  display: flex; align-items: center; gap: 0.55rem;
+  margin-bottom: 0.55rem;
+}
+.status-range {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 0.5rem; border-radius: var(--radius-pill);
+  background: linear-gradient(to right,
+    var(--brand) var(--pct, 0%), var(--surface-3) var(--pct, 0%));
+  outline: none; cursor: pointer;
+  transition: background var(--dur-2) var(--ease-out);
+}
+.status-range:disabled { opacity: 0.6; cursor: default; }
+.status-range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 1.15rem; height: 1.15rem; border-radius: 50%;
+  background: var(--brand); border: 2px solid var(--surface);
+  box-shadow: var(--shadow-sm); cursor: pointer;
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.status-range::-webkit-slider-thumb:hover { transform: scale(1.12); }
+.status-range::-moz-range-thumb {
+  width: 1.15rem; height: 1.15rem; border-radius: 50%;
+  background: var(--brand); border: 2px solid var(--surface);
+  box-shadow: var(--shadow-sm); cursor: pointer;
+}
+.status-slider__ticks {
+  display: flex; justify-content: space-between; gap: 0.25rem;
+  margin-top: 0.45rem;
+}
+.status-tick {
+  flex: 1; background: none; border: 0; padding: 0.1rem 0;
+  font-size: 0.68rem; line-height: 1.2; color: var(--text-muted);
+  text-align: center; cursor: pointer;
+  transition: color var(--dur-2);
+}
+.status-tick:first-child { text-align: left; }
+.status-tick:last-child { text-align: right; }
+.status-tick:hover:not(:disabled) { color: var(--text); }
+.status-tick.is-done { color: var(--text); }
+.status-tick.is-current { color: var(--brand); font-weight: 700; }
+.status-tick:disabled { cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .status-range, .status-range::-webkit-slider-thumb { transition: none; }
+}
+
+/* ============================================================
+   Admin complaint table — less packed
+   ============================================================ */
+.dtable td { padding: 0.95rem 1rem; }
+.dtable tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--surface-2) 45%, transparent);
+}
+.dtable tbody tr:hover { background: var(--surface-2); }
+.cell-title { max-width: 24rem; }
+.cell-title__name { font-weight: 600; line-height: 1.35; }
+.cell-badges {
+  display: flex; flex-wrap: wrap; gap: 0.35rem;
+  margin-top: 0.45rem;
+}
+.cell-badges:empty { display: none; }
+
+/* sticky header on a scrollable table body */
+.table-wrap { max-height: 72vh; overflow: auto; }
+.dtable thead th { position: sticky; top: 0; z-index: 1; }
+
+/* contextual bulk-action bar (admin complaints) */
+.bulk-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 0.75rem;
+  background: var(--brand-weak);
+  border: 1px solid color-mix(in srgb, var(--brand) 25%, transparent);
+  border-radius: var(--radius-md);
+  padding: 0.6rem 0.9rem; margin-bottom: 1rem;
+}
+.bulk-bar__count { font-weight: 600; font-size: var(--fs-sm); color: var(--brand); }
+.bulk-bar__actions { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }

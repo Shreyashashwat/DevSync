@@ -12,10 +12,20 @@ function statusBadge(status) {
   return "badge badge-info";
 }
 
+const STATUS_STEPS = ["OPEN", "ASSIGNED", "IN_PROGRESS", "RESOLVED", "CLOSED"];
+const STATUS_LABELS = {
+  OPEN: "Open",
+  ASSIGNED: "Assigned",
+  IN_PROGRESS: "In progress",
+  RESOLVED: "Resolved",
+  CLOSED: "Closed",
+};
+
 export default function StaffDashboard() {
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(null);
+  const [statusDraft, setStatusDraft] = useState({}); // transient slider position while dragging
   const [filters, setFilters] = useState({ status: "All", priority: "All" });
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("risk");
@@ -110,6 +120,21 @@ export default function StaffDashboard() {
       alert("Failed to update status.");
       setUpdating(null);
     }
+  };
+
+  // Current slider index for a complaint (uses the dragging draft if present)
+  const idxOf = (c) =>
+    statusDraft[c._id] ?? Math.max(0, STATUS_STEPS.indexOf(c.status));
+
+  // Commit the slider's position to the backend, then clear the draft
+  const commitStatus = (c, idx) => {
+    const next = STATUS_STEPS[idx];
+    if (next && next !== c.status) handleStatusChange(c._id, next);
+    setStatusDraft((d) => {
+      const n = { ...d };
+      delete n[c._id];
+      return n;
+    });
   };
 
   const filteredComplaints = complaints
@@ -285,21 +310,46 @@ export default function StaffDashboard() {
                     </span>
                   )}
 
-                  <div style={{ display: "inline-flex", alignItems: "center", gap: "0.6rem" }}>
-                    <label className="label" htmlFor={`st-${c._id}`} style={{ margin: 0 }}>Status</label>
-                    <select
-                      id={`st-${c._id}`}
-                      value={c.status}
+                  <div className="status-slider">
+                    <div className="status-slider__head">
+                      <span className="label" style={{ margin: 0 }}>Progress</span>
+                      <span className={statusBadge(STATUS_STEPS[idxOf(c)])}>
+                        {STATUS_LABELS[STATUS_STEPS[idxOf(c)]]}
+                      </span>
+                      {updating === c._id && <span className="muted">Saving…</span>}
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={STATUS_STEPS.length - 1}
+                      step={1}
+                      value={idxOf(c)}
                       disabled={updating === c._id}
-                      onChange={(e) => handleStatusChange(c._id, e.target.value)}
-                      className="select"
-                      style={{ width: "auto" }}
-                    >
-                      {["OPEN", "ASSIGNED", "IN_PROGRESS", "RESOLVED", "CLOSED"].map((s) => (
-                        <option key={s}>{s}</option>
+                      aria-label="Update progress"
+                      onChange={(e) =>
+                        setStatusDraft((d) => ({ ...d, [c._id]: Number(e.target.value) }))
+                      }
+                      onMouseUp={(e) => commitStatus(c, Number(e.target.value))}
+                      onTouchEnd={() => commitStatus(c, idxOf(c))}
+                      onKeyUp={() => commitStatus(c, idxOf(c))}
+                      className="status-range"
+                      style={{ "--pct": `${(idxOf(c) / (STATUS_STEPS.length - 1)) * 100}%` }}
+                    />
+                    <div className="status-slider__ticks">
+                      {STATUS_STEPS.map((s, i) => (
+                        <button
+                          key={s}
+                          type="button"
+                          disabled={updating === c._id}
+                          className={`status-tick ${i <= idxOf(c) ? "is-done" : ""} ${
+                            STATUS_STEPS[idxOf(c)] === s ? "is-current" : ""
+                          }`}
+                          onClick={() => handleStatusChange(c._id, s)}
+                        >
+                          {STATUS_LABELS[s]}
+                        </button>
                       ))}
-                    </select>
-                    {updating === c._id && <span className="muted">Updating…</span>}
+                    </div>
                   </div>
                 </div>
 
